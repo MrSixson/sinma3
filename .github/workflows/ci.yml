@@ -48,4 +48,3 @@ jobs:
         working-directory: cloudflare
         run: npx wrangler deploy --dry-run
 
-# Re-run Worker bundle validation after fixing the stream route pattern.
