@@ -1,48 +1,46 @@
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  SESSION_SECRET: string;
+  ADMIN_USERNAME: string;
+  ADMIN_PASSWORD: string;
 }
 
-const json = (body: unknown, status = 200): Response =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-    },
-  });
-
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-
-    if (url.pathname === "/api/health" && request.method === "GET") {
-      try {
-        const result = await env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>();
-        if (result?.ok !== 1) {
-          return json({ status: "degraded", database: "unavailable" }, 503);
-        }
-        return json({
-          status: "healthy",
-          service: "sinma3-school-cinema",
-          database: "connected",
-          runtime: "cloudflare-workers",
-        });
-      } catch {
-        return json({ status: "degraded", database: "unavailable" }, 503);
-      }
-    }
-
-    if (url.pathname.startsWith("/api/")) {
-      return json(
-        {
-          error: "API migration in progress",
-          message: "This endpoint has not been migrated from the Node.js server yet.",
-        },
-        501,
-      );
-    }
-
-    return env.ASSETS.fetch(request);
-  },
-};
+type User = { id:number; username:string; firstName:string; lastName:string; displayName:string; role:"admin"|"student" };
+const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
+const norm=(s:string)=>s.trim().replace(/\s+/g," ").toLowerCase();
+const b64=(b:ArrayBuffer)=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const unb64=(s:string)=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+async function mac(value:string,secret:string){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return b64(await crypto.subtle.sign("HMAC",k,new TextEncoder().encode(value)));}
+async function passwordHash(password:string,salt=crypto.randomUUID()){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:150000,hash:"SHA-256"},key,256);return "pbkdf2$"+salt+"$"+b64(bits);}
+async function verifyPassword(password:string,stored:string){const p=stored.split("$");if(p.length!==3||p[0]!=="pbkdf2")return false;return (await passwordHash(password,p[1]))===stored;}
+async function tokenFor(user:User,secret:string){const p=b64(new TextEncoder().encode(JSON.stringify({uid:user.id,exp:Date.now()+604800000})).buffer);return p+"."+await mac(p,secret);}
+async function auth(req:Request,env:Env):Promise<User|null>{const h=req.headers.get("authorization")||"";const cookie=req.headers.get("cookie")||"";const token=h.startsWith("Bearer ")?h.slice(7):cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("cinema_session="))?.slice(15);if(!token)return null;const [p,s]=token.split(".");if(!p||!s||await mac(p,env.SESSION_SECRET)!==s)return null;try{const d=JSON.parse(new TextDecoder().decode(unb64(p)));if(d.exp<Date.now())return null;const u=await env.DB.prepare("SELECT id,username,first_name,last_name,display_name,role FROM users WHERE id=?").bind(d.uid).first<any>();return u?{id:u.id,username:u.username,firstName:u.first_name,lastName:u.last_name,displayName:u.display_name,role:u.role}:null;}catch{return null;}}
+const cookie=(token:string)=>"cinema_session="+token+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800";
+const clear="cinema_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
+const subjects=["ریاضی","علوم تجربی","فارسی","مطالعات اجتماعی","هدیه‌های آسمان","هنر و خلاقیت"];
+async function ensureAdmin(env:Env){const name=norm(env.ADMIN_USERNAME);if(!name||!env.ADMIN_PASSWORD||env.ADMIN_PASSWORD.length<12||!env.SESSION_SECRET||env.SESSION_SECRET.length<32)throw new Error("Worker secrets are not configured");const exists=await env.DB.prepare("SELECT id FROM users WHERE username=?").bind(name).first();if(!exists){const hash=await passwordHash(env.ADMIN_PASSWORD);await env.DB.prepare("INSERT INTO users(username,first_name,last_name,display_name,password_hash,role,created_at) VALUES(?,?,?,?,?,'admin',?)").bind(name,"مدیر","کلاس","مدیر کلاس",hash,new Date().toISOString()).run();}}
+export default { async fetch(req:Request,env:Env):Promise<Response>{
+ const u=new URL(req.url), p=u.pathname, method=req.method;
+ if(p==="/api/health"){try{await env.DB.prepare("SELECT 1").first();return json({status:"healthy",database:"connected",runtime:"cloudflare-workers"});}catch{return json({status:"degraded"},503);}}
+ if(!p.startsWith("/api/"))return env.ASSETS.fetch(req);
+ try{await ensureAdmin(env);}catch(e){return json({error:e instanceof Error?e.message:"Server configuration error"},503);}
+ const user=await auth(req,env);const admin=user?.role==="admin";
+ if(method==="OPTIONS")return new Response(null,{status:204});
+ if(p==="/api/auth/me"&&method==="GET")return json({user});
+ if(p==="/api/auth/register"&&method==="POST"){const b=await req.json<any>();const first=String(b.firstName||"").trim(),last=String(b.lastName||"").trim(),pw=String(b.password||"");if(!first||!last||first.length>40||last.length>40||pw.length<6||pw!==b.confirmPassword)return json({error:"اطلاعات ثبت‌نام معتبر نیست."},400);const username=norm(first+" "+last);if(username===norm(env.ADMIN_USERNAME))return json({error:"این نام متعلق به مدیر است."},409);const exists=await env.DB.prepare("SELECT id FROM users WHERE username=?").bind(username).first();if(exists)return json({error:"این حساب قبلاً ساخته شده است."},409);const hash=await passwordHash(pw),created=new Date().toISOString();const r=await env.DB.prepare("INSERT INTO users(username,first_name,last_name,display_name,password_hash,role,created_at) VALUES(?,?,?,?,?,'student',?)").bind(username,first,last,first+" "+last,hash,created).run();const v:User={id:Number(r.meta.last_row_id),username,firstName:first,lastName:last,displayName:first+" "+last,role:"student"};const t=await tokenFor(v,env.SESSION_SECRET);return new Response(JSON.stringify({user:v,token:t}),{status:201,headers:{"content-type":"application/json","set-cookie":cookie(t),"cache-control":"no-store"}});}
+ if(p==="/api/auth/login"&&method==="POST"){const b=await req.json<any>(),name=norm(String(b.name||"")),pw=String(b.password||"");const row=await env.DB.prepare("SELECT * FROM users WHERE username=?").bind(name).first<any>();if(!row||!(await verifyPassword(pw,row.password_hash)))return json({error:"نام یا رمز عبور اشتباه است."},401);const v:User={id:row.id,username:row.username,firstName:row.first_name,lastName:row.last_name,displayName:row.display_name,role:row.role};const t=await tokenFor(v,env.SESSION_SECRET);return new Response(JSON.stringify({user:v,token:t}),{headers:{"content-type":"application/json","set-cookie":cookie(t),"cache-control":"no-store"}});}
+ if(p==="/api/auth/logout"&&method==="POST")return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json","set-cookie":clear}});
+ if(p==="/api/admin/users"&&method==="GET"){if(!admin)return json({error:"دسترسی غیرمجاز"},user?403:401);const rows=await env.DB.prepare("SELECT u.id,u.first_name,u.last_name,u.display_name,u.role,u.created_at,(SELECT COUNT(*) FROM video_likes l WHERE l.user_id=u.id) likes_count FROM users u ORDER BY CASE WHEN role='admin' THEN 0 ELSE 1 END,created_at DESC").all<any>();return json({users:rows.results.map((r:any)=>({id:r.id,firstName:r.first_name,lastName:r.last_name,displayName:r.display_name,role:r.role,likesCount:r.likes_count,createdAt:r.created_at}))});}
+ if(p==="/api/videos"&&method==="GET"){const subject=u.searchParams.get("subject"),q=u.searchParams.get("q")||"",sort=u.searchParams.get("sort")==="popular";let sql="SELECT v.*,u.display_name author_name,(SELECT COUNT(*) FROM video_likes l WHERE l.video_id=v.id) likes_count,EXISTS(SELECT 1 FROM video_likes l WHERE l.video_id=v.id AND l.user_id=?) liked_by_me FROM videos v JOIN users u ON u.id=v.created_by WHERE 1=1",args:any[]=[user?.id||null];if(subject&&subject!=="همه درس‌ها"){sql+=" AND v.subject=?";args.push(subject);}if(q){sql+=" AND (v.title LIKE ? OR v.description LIKE ? OR v.lesson_number LIKE ?)";args.push("%"+q+"%","%"+q+"%","%"+q+"%");}sql+=sort?" ORDER BY likes_count DESC,v.views_count DESC,v.created_at DESC":" ORDER BY v.created_at DESC";const rows=await env.DB.prepare(sql).bind(...args).all<any>();return json({videos:rows.results.map((r:any)=>({id:r.id,title:r.title,description:r.description,subject:r.subject,lessonNumber:r.lesson_number,durationLabel:r.duration_label,coverUrl:r.cover_url,streamUrl:r.video_url||"",viewsCount:r.views_count,likesCount:r.likes_count,likedByMe:Boolean(r.liked_by_me),authorName:r.author_name,createdAt:r.created_at}))});}
+ const like=p.match(/^\/api\/videos\/([^/]+)\/like$/);if(like&&method==="POST"){if(!user)return json({error:"ابتدا وارد شوید."},401);const id=decodeURIComponent(like[1]);const found=await env.DB.prepare("SELECT id FROM videos WHERE id=?").bind(id).first();if(!found)return json({error:"فیلم پیدا نشد."},404);const old=await env.DB.prepare("SELECT 1 FROM video_likes WHERE video_id=? AND user_id=?").bind(id,user.id).first();if(old)await env.DB.prepare("DELETE FROM video_likes WHERE video_id=? AND user_id=?").bind(id,user.id).run();else await env.DB.prepare("INSERT INTO video_likes(video_id,user_id,created_at) VALUES(?,?,?)").bind(id,user.id,new Date().toISOString()).run();const c=await env.DB.prepare("SELECT COUNT(*) n FROM video_likes WHERE video_id=?").bind(id).first<any>();return json({liked:!old,likesCount:c.n});}
+ const view=p.match(/^\/api\/videos\/([^/]+)\/view$/);if(view&&method==="POST"){const r=await env.DB.prepare("UPDATE videos SET views_count=views_count+1 WHERE id=?").bind(decodeURIComponent(view[1])).run();if(!r.meta.changes)return json({error:"فیلم پیدا نشد."},404);const c=await env.DB.prepare("SELECT views_count FROM videos WHERE id=?").bind(decodeURIComponent(view[1])).first<any>();return json({viewsCount:c.views_count});}
+ const video=p.match(/^\/api\/videos\/([^/]+)$/);if(video&&method==="DELETE"){if(!admin)return json({error:"دسترسی غیرمجاز"},user?403:401);await env.DB.prepare("DELETE FROM videos WHERE id=?").bind(decodeURIComponent(video[1])).run();return json({ok:true});}
+ if(p==="/api/videos"&&method==="POST"||video&&method==="PATCH")return json({error:"ذخیره فایل ویدیو تا فعال‌شدن فضای ذخیره‌سازی امن غیرفعال است؛ هیچ فایل یا اطلاعاتی از دست نمی‌رود."},503);
+ if(p==="/api/chat/unread"&&method==="GET"){if(!user)return json({error:"ابتدا وارد شوید."},401);const c=user.role==="admin"?await env.DB.prepare("SELECT COUNT(*) n FROM chat_messages WHERE sender_role='student' AND read_by_admin=0").first<any>():await env.DB.prepare("SELECT COUNT(*) n FROM chat_messages WHERE student_id=? AND sender_role='admin' AND read_by_student=0").bind(user.id).first<any>();return json({unreadCount:c.n});}
+ if(p==="/api/chat/threads"&&method==="GET"){if(!admin)return json({error:"دسترسی غیرمجاز"},user?403:401);const r=await env.DB.prepare("SELECT u.id student_id,u.first_name,u.last_name,u.display_name,(SELECT body FROM chat_messages m WHERE m.student_id=u.id ORDER BY m.created_at DESC LIMIT 1) last_message,(SELECT created_at FROM chat_messages m WHERE m.student_id=u.id ORDER BY m.created_at DESC LIMIT 1) last_message_at,(SELECT COUNT(*) FROM chat_messages m WHERE m.student_id=u.id AND m.sender_role='student' AND m.read_by_admin=0) unread_count FROM users u WHERE role='student' ORDER BY COALESCE(last_message_at,u.created_at) DESC").all<any>();return json({threads:r.results.map((x:any)=>({studentId:x.student_id,firstName:x.first_name,lastName:x.last_name,displayName:x.display_name,lastMessage:x.last_message,lastMessageAt:x.last_message_at,unreadCount:x.unread_count}))});}
+ if(p==="/api/chat/messages"&&method==="GET"){if(!user)return json({error:"ابتدا وارد شوید."},401);const sid=admin?Number(u.searchParams.get("studentId")):user.id;if(!sid)return json({error:"شناسه دانش‌آموز نامعتبر است."},400);if(admin)await env.DB.prepare("UPDATE chat_messages SET read_by_admin=1 WHERE student_id=?").bind(sid).run();else await env.DB.prepare("UPDATE chat_messages SET read_by_student=1 WHERE student_id=?").bind(sid).run();const r=await env.DB.prepare("SELECT m.*,u.display_name sender_name FROM chat_messages m JOIN users u ON u.id=m.sender_id WHERE m.student_id=? ORDER BY m.created_at ASC").bind(sid).all<any>();return json({messages:r.results.map((x:any)=>({id:x.id,studentId:x.student_id,senderId:x.sender_id,senderName:x.sender_name,senderRole:x.sender_role,body:x.body,createdAt:x.created_at}))});}
+ if(p==="/api/chat/read"&&method==="POST"){if(!user)return json({error:"ابتدا وارد شوید."},401);const b=await req.json<any>().catch(()=>({}));const sid=admin?Number(b.studentId):user.id;if(sid)await env.DB.prepare(admin?"UPDATE chat_messages SET read_by_admin=1 WHERE student_id=?":"UPDATE chat_messages SET read_by_student=1 WHERE student_id=?").bind(sid).run();return json({ok:true});}
+ if(p==="/api/chat/messages"&&method==="POST"){if(!user)return json({error:"ابتدا وارد شوید."},401);const b=await req.json<any>(),body=String(b.body||"").trim();if(!body||body.length>1000)return json({error:"متن پیام باید بین ۱ تا ۱۰۰۰ نویسه باشد."},400);const sid=admin?Number(b.studentId):user.id;if(!sid)return json({error:"دانش‌آموز گیرنده را انتخاب کنید."},400);const id=crypto.randomUUID(),createdAt=new Date().toISOString();await env.DB.prepare("INSERT INTO chat_messages(id,student_id,sender_id,sender_role,body,created_at,read_by_admin,read_by_student) VALUES(?,?,?,?,?,?,?,?)").bind(id,sid,user.id,user.role,body,createdAt,admin?1:0,admin?0:1).run();return json({message:{id,studentId:sid,senderId:user.id,senderName:user.displayName,senderRole:user.role,body,createdAt}},201);}
+ return json({error:"مسیر پیدا نشد."},404);
+ }};
