@@ -1,0 +1,11 @@
+{
+  "name": "sinma3-cloudflare-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "wrangler": "^4.50.0"
+  }
+}
