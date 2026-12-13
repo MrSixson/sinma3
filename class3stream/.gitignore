@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+
+# Runtime database and SQLite sidecar files
+data/*.db
+data/*.db-*
+data/*.sqlite
+data/*.sqlite-*
+
+# User-uploaded media is runtime data, not source code
+data/uploads/covers/*
+data/uploads/videos/*
+!data/uploads/videos/starter-*.mp4
