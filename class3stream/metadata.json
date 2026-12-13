@@ -1,0 +1,6 @@
+{
+  "name": "سینما درس سوم",
+  "description": "تماشاخانه کلاسیک انیمیشنی فیلم‌های آموزشی پایه سوم دبستان",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

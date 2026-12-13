@@ -1,0 +1,199 @@
+import type {
+  ChatMessage,
+  ChatThread,
+  RegisteredUserSummary,
+  User,
+  VideoItem,
+} from '../types';
+
+let inMemoryToken: string | null = null;
+
+export function setAuthToken(token: string | null): void {
+  inMemoryToken = token;
+}
+
+export function getAuthToken(): string | null {
+  return inMemoryToken;
+}
+
+async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  headers.set('X-Requested-With', 'XMLHttpRequest');
+
+  if (inMemoryToken) {
+    headers.set('Authorization', `Bearer ${inMemoryToken}`);
+  }
+
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const res = await fetch(url, {
+    ...options,
+    headers,
+    credentials: 'include',
+  });
+
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || 'خطایی در ارتباط با سرور رخ داد.');
+  }
+  return data;
+}
+
+export async function fetchMe(): Promise<{ user: User | null }> {
+  return apiFetch<{ user: User | null }>('/api/auth/me');
+}
+
+export async function loginAccount(payload: {
+  name: string;
+  password: string;
+}): Promise<{ user: User; token: string }> {
+  const res = await apiFetch<{ user: User; token: string }>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  setAuthToken(res.token);
+  return res;
+}
+
+export async function registerStudent(payload: {
+  firstName: string;
+  lastName: string;
+  password: string;
+  confirmPassword: string;
+}): Promise<{ user: User; token: string }> {
+  const res = await apiFetch<{ user: User; token: string }>('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  setAuthToken(res.token);
+  return res;
+}
+
+export async function logoutAccount(): Promise<void> {
+  try {
+    await apiFetch('/api/auth/logout', { method: 'POST' });
+  } finally {
+    setAuthToken(null);
+  }
+}
+
+export async function fetchRegisteredUsers(): Promise<{ users: RegisteredUserSummary[] }> {
+  return apiFetch<{ users: RegisteredUserSummary[] }>('/api/admin/users');
+}
+
+export async function fetchChatUnreadCount(): Promise<{ unreadCount: number }> {
+  return apiFetch<{ unreadCount: number }>('/api/chat/unread');
+}
+
+export async function fetchChatThreads(): Promise<{ threads: ChatThread[] }> {
+  return apiFetch<{ threads: ChatThread[] }>('/api/chat/threads');
+}
+
+export async function fetchChatMessages(
+  studentId?: number
+): Promise<{ messages: ChatMessage[] }> {
+  const qs = studentId ? `?studentId=${encodeURIComponent(String(studentId))}` : '';
+  return apiFetch<{ messages: ChatMessage[] }>(`/api/chat/messages${qs}`);
+}
+
+export async function sendChatMessage(payload: {
+  body: string;
+  studentId?: number;
+}): Promise<{ message: ChatMessage }> {
+  return apiFetch<{ message: ChatMessage }>('/api/chat/messages', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function markChatRead(studentId?: number): Promise<void> {
+  await apiFetch('/api/chat/read', {
+    method: 'POST',
+    body: JSON.stringify(studentId ? { studentId } : {}),
+  });
+}
+
+export async function fetchVideos(params: {
+  subject?: string;
+  q?: string;
+  sort?: 'newest' | 'popular';
+}): Promise<{ videos: VideoItem[] }> {
+  const search = new URLSearchParams();
+  if (params.subject && params.subject !== 'همه درس‌ها') search.set('subject', params.subject);
+  if (params.q?.trim()) search.set('q', params.q.trim());
+  if (params.sort) search.set('sort', params.sort);
+  const qs = search.toString();
+  return apiFetch<{ videos: VideoItem[] }>(`/api/videos${qs ? `?${qs}` : ''}`);
+}
+
+export async function toggleVideoLike(
+  videoId: string
+): Promise<{ liked: boolean; likesCount: number }> {
+  return apiFetch<{ liked: boolean; likesCount: number }>(
+    `/api/videos/${encodeURIComponent(videoId)}/like`,
+    { method: 'POST' }
+  );
+}
+
+export async function recordVideoView(videoId: string): Promise<{ viewsCount: number }> {
+  return apiFetch<{ viewsCount: number }>(`/api/videos/${encodeURIComponent(videoId)}/view`, {
+    method: 'POST',
+  });
+}
+
+export async function deleteVideo(videoId: string): Promise<void> {
+  await apiFetch(`/api/videos/${encodeURIComponent(videoId)}`, { method: 'DELETE' });
+}
+
+export async function updateVideo(
+  videoId: string,
+  formData: FormData
+): Promise<{ video: VideoItem }> {
+  return apiFetch<{ video: VideoItem }>(`/api/videos/${encodeURIComponent(videoId)}`, {
+    method: 'PATCH',
+    body: formData,
+  });
+}
+
+export function uploadVideoWithProgress(
+  formData: FormData,
+  onProgress: (percent: number) => void
+): Promise<{ video: VideoItem }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/videos', true);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    if (inMemoryToken) {
+      xhr.setRequestHeader('Authorization', `Bearer ${inMemoryToken}`);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText || '{}') as {
+          video?: VideoItem;
+          error?: string;
+        };
+        if (xhr.status >= 200 && xhr.status < 300 && data.video) {
+          onProgress(100);
+          resolve({ video: data.video });
+        } else {
+          reject(new Error(data.error || 'خطا در آپلود فیلم.'));
+        }
+      } catch {
+        reject(new Error('پاسخ سرور نامعتبر بود.'));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('ارتباط با سرور قطع شد.'));
+    xhr.send(formData);
+  });
+}

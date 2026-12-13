@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --canvas-bg: #f6f2e9;
+    --surface-card: #fffdf8;
+    --surface-subtle: #ebe5d8;
+    --ink-primary: #162133;
+    --ink-secondary: #4a5568;
+    --accent-navy: #1b365d;
+    --accent-amber: #b45309;
+    --accent-forest: #1e5b45;
+  }
+
+  html {
+    font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+    background-color: var(--canvas-bg);
+    color: var(--ink-primary);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--canvas-bg);
+    background-image:
+      radial-gradient(ellipse 80% 45% at 50% 0%, rgba(217, 119, 6, 0.08), transparent 70%),
+      radial-gradient(circle at 15% 20%, rgba(27, 54, 93, 0.04), transparent 45%);
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-display {
+  font-family: 'Lalezar', 'Vazirmatn', sans-serif;
+}
+
+.font-mono-num {
+  font-family: 'IBM Plex Mono', 'Vazirmatn', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle classic film-sprocket strip pattern for cinema frames */
+.film-sprockets {
+  background-image: repeating-linear-gradient(
+    to left,
+    rgba(255, 253, 248, 0.22) 0px,
+    rgba(255, 253, 248, 0.22) 8px,
+    transparent 8px,
+    transparent 18px
+  );
+}
+
+@keyframes gentle-reel-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lantern-breathe {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes mote-float {
+  0%, 100% {
+    opacity: 0.25;
+    transform: translateY(0px) translateX(0px);
+  }
+  50% {
+    opacity: 0.7;
+    transform: translateY(-10px) translateX(6px);
+  }
+}
+
+.animate-reel-slow {
+  animation: gentle-reel-spin 30s linear infinite;
+}
+
+.animate-lantern {
+  animation: lantern-breathe 6s ease-in-out infinite;
+}
+
+.animate-mote-1 {
+  animation: mote-float 7s ease-in-out infinite;
+}
+
+.animate-mote-2 {
+  animation: mote-float 9s ease-in-out 1.5s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-reel-slow,
+  .animate-lantern,
+  .animate-mote-1,
+  .animate-mote-2 {
+    animation: none !important;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
+}
