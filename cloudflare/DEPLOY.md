@@ -1,46 +1,26 @@
-# انتشار امن روی Cloudflare
+# انتشار سینما درس سوم روی Cloudflare
 
-## وضعیت فعلی
-این شاخه APIهای سازگار با Workers را پیاده‌سازی می‌کند. فایل‌های ویدیویی هنوز به R2 منتقل نشده‌اند؛ به همین دلیل ایجاد/ویرایش فایل ویدیویی عمداً با پاسخ 503 متوقف می‌شود. هیچ فایل محلی یا ویدیوی قدیمی به‌صورت خودکار منتقل نمی‌شود.
+این شاخه از Cloudflare Pages برای رابط کاربری و Pages Functions برای عبور امن درخواست‌های `/api/*` به Worker استفاده می‌کند. API روی Worker و فرانت‌اند روی Pages قرار می‌گیرند؛ هر دو روی HTTPS و با مبدأ یکسان برای مرورگر کار می‌کنند.
 
-## Secrets الزامی Worker
-پیش از انتشار، این سه مقدار را با Wrangler یا Dashboard به‌صورت Secret تنظیم کنید:
-- `SESSION_SECRET`: رشته تصادفی حداقل ۳۲ کاراکتر
-- `ADMIN_USERNAME`: نام ورود مدیر
-- `ADMIN_PASSWORD`: رمز مدیر حداقل ۱۲ کاراکتر
+## منابع
+- D1: `sinma3-school-cinema` (منطقه EU)
+- Worker: `sinma3-school-cinema`
+- Pages: `sinma3-classroom`
+- فایل‌های ویدیو: لینک HTTPS خارجی؛ R2 و Stream در این نسخه استفاده نمی‌شوند.
 
-هرگز این مقادیر را در Git، فایل wrangler یا پیام عمومی قرار ندهید. مدیر در اولین درخواست API به‌صورت خودکار در D1 ساخته می‌شود. الگوریتم رمز جدید PBKDF2-SHA256 است؛ هش‌های scrypt پایگاه SQLite قدیمی مستقیماً قابل استفاده نیستند.
+## پیش از انتشار
+1. ساختار `schema.sql` را روی D1 اعمال کنید.
+2. در Worker سه Secret تنظیم کنید:
+   - `SESSION_SECRET`: تصادفی، حداقل ۳۲ کاراکتر
+   - `ADMIN_USERNAME`: نام مدیر
+   - `ADMIN_PASSWORD`: رمز منحصربه‌فرد حداقل ۱۲ کاراکتر
+3. Worker را منتشر و `workers.dev` را فعال کنید.
+4. Pages را از GitHub با شاخه `cloudflare-migration`، ریشه `class3stream`، دستور `npm run build` و پوشه خروجی `dist` بسازید.
 
-## Build و اعتبارسنجی
-از ریشه مخزن:
-```bash
-cd class3stream
-npm install
-npm run build
-cd ../cloudflare
-npm install
-npx wrangler deploy --dry-run
-```
-
-برای انتشار پس از تنظیم Secrets:
-```bash
-npx wrangler secret put SESSION_SECRET
-npx wrangler secret put ADMIN_USERNAME
-npx wrangler secret put ADMIN_PASSWORD
-npx wrangler deploy
-```
-
-## محدودیت‌های شناخته‌شده
-- مسیرهای تغییردهنده داده، هدر `X-Requested-With: XMLHttpRequest` را الزامی می‌کنند تا درخواست‌های ساده cross-site رد شوند؛ این به‌تنهایی جایگزین rate limiting و بازبینی امنیتی کامل نیست.
-- محدودسازی تلاش‌های ورود/ثبت‌نام هنوز پیاده‌سازی نشده است؛ تا افزودن rate limit و تست امنیتی، از انتشار عمومی و ثبت اطلاعات واقعی دانش‌آموزان خودداری کنید.
-- ویدیو/کاور آپلودی و پخش Range نیازمند R2 است. R2 هنوز برای این حساب فعال نشده و فعال‌سازی آن بدون تأیید پرداخت انجام نمی‌شود.
-- گفت‌وگوی زنده WebSocket با polling چهارهزار میلی‌ثانیه‌ای جایگزین شده است.
-- برای انتقال کاربران قدیمی باید مهاجرت جداگانه و امن رمزهای scrypt طراحی شود؛ هیچ‌کدام از کاربران SQLite قدیمی به D1 کپی نشده‌اند.
-- قبل از استفاده واقعی، یک حساب آزمایشی، ثبت‌نام، ورود، پسندیدن، شمارش بازدید و پیام‌رسانی را تست کنید.
-
-
-## Privacy gate before public deployment
-
-The legacy SQLite database files are still tracked in the repository. The CI workflow reports aggregate row counts only for users, videos, likes, and chat messages; it never prints row contents. If any count is non-zero, do not deploy until the database contents have been reviewed and any personal data or credentials have been handled safely. Removing a database file in a new commit does not erase it from Git history.
-
-No legacy student accounts or messages are migrated to D1. Create a fresh administrator through the Worker secrets after deployment. Never commit secrets or send them through chat.
+## محدودیت‌ها
+- ورود: حداکثر ۱۰ تلاش برای هر IP در ۱۵ دقیقه و ۵ تلاش برای هر نام کاربری در ۱۵ دقیقه. ثبت‌نام: ۵ تلاش برای هر IP و ۳ تلاش برای هر نام در یک ساعت. شناسه‌های محدودسازی به‌صورت SHA-256 ذخیره می‌شوند.
+- فایل ویدیو باید از قبل روی میزبان خارجی با HTTPS باشد. آپلود مستقیم در این نسخه فعال نیست.
+- هیچ حساب یا پیام قدیمی از SQLite به D1 منتقل نمی‌شود.
+- پس از انتشار، ثبت‌نام، ورود، پسندیدن، بازدید، پیام‌رسانی و مسیر پخش باید با حساب آزمایشی بررسی شوند.
+- از اطلاعات واقعی دانش‌آموزان تا پایان تست پذیرش استفاده نکنید.
+- R2 و Cloudflare Stream فعال نمی‌شوند و هیچ سرویس پولی لازم نیست.
