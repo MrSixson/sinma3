@@ -59,3 +59,12 @@ CREATE INDEX IF NOT EXISTS idx_chat_student_created
 
 CREATE INDEX IF NOT EXISTS idx_videos_subject_created
   ON videos(subject, created_at);
+
+
+-- Rate-limit buckets store only SHA-256 digests, never raw IP addresses or usernames.
+CREATE TABLE IF NOT EXISTS auth_rate_limits (
+  bucket TEXT PRIMARY KEY,
+  window_started_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_window ON auth_rate_limits(window_started_at);
