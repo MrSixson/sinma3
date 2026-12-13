@@ -37,3 +37,10 @@ npx wrangler deploy
 - گفت‌وگوی زنده WebSocket با polling چهارهزار میلی‌ثانیه‌ای جایگزین شده است.
 - برای انتقال کاربران قدیمی باید مهاجرت جداگانه و امن رمزهای scrypt طراحی شود؛ هیچ‌کدام از کاربران SQLite قدیمی به D1 کپی نشده‌اند.
 - قبل از استفاده واقعی، یک حساب آزمایشی، ثبت‌نام، ورود، پسندیدن، شمارش بازدید و پیام‌رسانی را تست کنید.
+
+
+## Privacy gate before public deployment
+
+The legacy SQLite database files are still tracked in the repository. The CI workflow reports aggregate row counts only for users, videos, likes, and chat messages; it never prints row contents. If any count is non-zero, do not deploy until the database contents have been reviewed and any personal data or credentials have been handled safely. Removing a database file in a new commit does not erase it from Git history.
+
+No legacy student accounts or messages are migrated to D1. Create a fresh administrator through the Worker secrets after deployment. Never commit secrets or send them through chat.
