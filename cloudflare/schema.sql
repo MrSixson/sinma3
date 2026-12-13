@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS videos (
   duration_label TEXT NOT NULL,
   video_filename TEXT NOT NULL,
   video_mime TEXT NOT NULL,
+  video_url TEXT NOT NULL DEFAULT '',
   cover_url TEXT NOT NULL,
   cover_filename TEXT,
   views_count INTEGER NOT NULL DEFAULT 0,
