@@ -493,6 +493,7 @@ const uploadMiddleware = multer({
 });
 
 function setSessionCookie(req: Request, res: Response, token: string): void {
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
   res.cookie(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     secure: NODE_ENV === 'production' || isHttps,
@@ -503,6 +504,7 @@ function setSessionCookie(req: Request, res: Response, token: string): void {
 }
 
 function clearSessionCookie(req: Request, res: Response): void {
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
   res.clearCookie(SESSION_COOKIE_NAME, {
     httpOnly: true,
     secure: NODE_ENV === 'production' || isHttps,
