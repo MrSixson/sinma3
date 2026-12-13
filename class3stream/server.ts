@@ -15,7 +15,12 @@ import { WebSocketServer, type WebSocket } from 'ws';
 const execFileAsync = promisify(execFile);
 
 const PORT = Number(process.env.PORT || 3000);
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const NODE_ENV = process.env.NODE_ENV || 'development';
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), 'data'));
+const configuredSessionSecret = process.env.SESSION_SECRET?.trim();
+if (NODE_ENV === 'production' && (!configuredSessionSecret || configuredSessionSecret.length < 32)) {
+  throw new Error('Production requires SESSION_SECRET with at least 32 characters.');
+}
 const VIDEOS_DIR = path.resolve(DATA_DIR, 'uploads', 'videos');
 const COVERS_DIR = path.resolve(DATA_DIR, 'uploads', 'covers');
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
@@ -24,10 +29,7 @@ fs.mkdirSync(VIDEOS_DIR, { recursive: true });
 fs.mkdirSync(COVERS_DIR, { recursive: true });
 
 const SESSION_COOKIE_NAME = 'cinema_session';
-const SESSION_SECRET =
-  process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
-    ? process.env.SESSION_SECRET.trim()
-    : crypto.randomBytes(32).toString('hex');
+const SESSION_SECRET = configuredSessionSecret || crypto.randomBytes(32).toString('hex');
 
 const ALLOWED_SUBJECTS = new Set([
   'ریاضی',
@@ -295,6 +297,11 @@ function seedAdminAndStarterLessons(): void {
   const adminUsernameRaw = (process.env.ADMIN_USERNAME || 'Saleh').trim() || 'Saleh';
   const adminKey = normalizeName(adminUsernameRaw);
   const envAdminPass = process.env.ADMIN_PASSWORD?.trim();
+  if (NODE_ENV === 'production') {
+    if (!adminUsernameRaw || !envAdminPass || envAdminPass.length < 12) {
+      throw new Error('Production requires ADMIN_USERNAME and ADMIN_PASSWORD (at least 12 characters).');
+    }
+  }
   const adminPasswordHash = envAdminPass ? hashPassword(envAdminPass) : INITIAL_ADMIN_DIGEST;
 
   const existingAdmin = db
@@ -467,13 +474,13 @@ const uploadMiddleware = multer({
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (file.fieldname === 'video') {
-      if (VIDEO_EXT_MIME[ext] || file.mimetype.startsWith('video/')) {
+      if (VIDEO_EXT_MIME[ext] && file.mimetype.startsWith('video/')) {
         cb(null, true);
       } else {
         cb(new Error('فرمت فایل فیلم باید MP4، WebM یا MOV باشد.'));
       }
     } else if (file.fieldname === 'cover') {
-      if (COVER_EXT_MIME[ext] || file.mimetype.startsWith('image/')) {
+      if (COVER_EXT_MIME[ext] && file.mimetype.startsWith('image/')) {
         cb(null, true);
       } else {
         cb(new Error('فرمت تصویر کاور باید JPG، PNG یا WebP باشد.'));
@@ -488,9 +495,8 @@ function setSessionCookie(req: Request, res: Response, token: string): void {
   const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
   res.cookie(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: isHttps,
-    sameSite: isHttps ? 'none' : 'lax',
-    partitioned: isHttps,
+    secure: NODE_ENV === 'production' || isHttps,
+    sameSite: 'lax',
     path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
@@ -500,9 +506,8 @@ function clearSessionCookie(req: Request, res: Response): void {
   const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
   res.clearCookie(SESSION_COOKIE_NAME, {
     httpOnly: true,
-    secure: isHttps,
-    sameSite: isHttps ? 'none' : 'lax',
-    partitioned: isHttps,
+    secure: NODE_ENV === 'production' || isHttps,
+    sameSite: 'lax',
     path: '/',
   });
 }
@@ -906,6 +911,12 @@ async function startServer() {
       };
 
       try {
+        if (coverFile && coverFile.size > 10 * 1024 * 1024) {
+          cleanupUploaded();
+          res.status(400).json({ error: 'حجم تصویر کاور نباید بیشتر از ۱۰ مگابایت باشد.' });
+          return;
+        }
+
         if (!videoFile) {
           cleanupUploaded();
           res.status(400).json({ error: 'لطفاً فایل فیلم آموزشی را انتخاب کنید.' });
