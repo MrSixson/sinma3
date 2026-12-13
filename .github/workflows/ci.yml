@@ -1,4 +1,4 @@
-name: Build and type-check
+name: Build and type-check (Cloudflare migration)
 
 on:
   push:
