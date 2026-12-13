@@ -147,13 +147,30 @@ export async function deleteVideo(videoId: string): Promise<void> {
   await apiFetch(`/api/videos/${encodeURIComponent(videoId)}`, { method: 'DELETE' });
 }
 
+export interface VideoInput {
+  title: string;
+  description: string;
+  subject: string;
+  lessonNumber: string;
+  durationLabel: string;
+  videoUrl: string;
+  coverUrl: string;
+}
+
+export async function createVideo(payload: VideoInput): Promise<{ video: VideoItem }> {
+  return apiFetch<{ video: VideoItem }>('/api/videos', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function updateVideo(
   videoId: string,
-  formData: FormData
+  payload: VideoInput
 ): Promise<{ video: VideoItem }> {
   return apiFetch<{ video: VideoItem }>(`/api/videos/${encodeURIComponent(videoId)}`, {
     method: 'PATCH',
-    body: formData,
+    body: JSON.stringify(payload),
   });
 }
 
