@@ -65,7 +65,12 @@ jobs:
 
       - name: Verify database paths are absent from reachable history
         run: |
-          if git rev-list --objects --all | grep -Ei '\\.(db|db-wal|db-shm|sqlite|sqlite3|sqlite-wal|sqlite-shm)$'; then
+          if git rev-list --objects --all | grep -Ei '\.(db|db-wal|db-shm|sqlite|sqlite3|sqlite-wal|sqlite-shm)
+            echo "Database-related paths are still reachable from refs."
+            exit 1
+          fi
+          echo "Verified: no matching SQLite database paths remain in reachable refs."
+; then
             echo "Database-related paths are still reachable from refs."
             exit 1
           fi
