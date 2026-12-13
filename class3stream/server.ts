@@ -294,11 +294,12 @@ db.exec(`
 `);
 
 function seedAdminAndStarterLessons(): void {
-  const adminUsernameRaw = (process.env.ADMIN_USERNAME || 'Saleh').trim() || 'Saleh';
+  const configuredAdminUsername = process.env.ADMIN_USERNAME?.trim();
+  const adminUsernameRaw = configuredAdminUsername || 'Saleh';
   const adminKey = normalizeName(adminUsernameRaw);
   const envAdminPass = process.env.ADMIN_PASSWORD?.trim();
   if (NODE_ENV === 'production') {
-    if (!adminUsernameRaw || !envAdminPass || envAdminPass.length < 12) {
+    if (!configuredAdminUsername || !envAdminPass || envAdminPass.length < 12) {
       throw new Error('Production requires ADMIN_USERNAME and ADMIN_PASSWORD (at least 12 characters).');
     }
   }
@@ -492,7 +493,6 @@ const uploadMiddleware = multer({
 });
 
 function setSessionCookie(req: Request, res: Response, token: string): void {
-  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
   res.cookie(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     secure: NODE_ENV === 'production' || isHttps,
@@ -503,7 +503,6 @@ function setSessionCookie(req: Request, res: Response, token: string): void {
 }
 
 function clearSessionCookie(req: Request, res: Response): void {
-  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
   res.clearCookie(SESSION_COOKIE_NAME, {
     httpOnly: true,
     secure: NODE_ENV === 'production' || isHttps,
@@ -1038,6 +1037,11 @@ async function startServer() {
         | undefined;
 
       const coverFile = req.file;
+      if (coverFile && coverFile.size > 10 * 1024 * 1024) {
+        safeUnlink(COVERS_DIR, coverFile.filename);
+        res.status(400).json({ error: 'حجم تصویر کاور نباید بیشتر از ۱۰ مگابایت باشد.' });
+        return;
+      }
       if (!existing) {
         if (coverFile) safeUnlink(COVERS_DIR, coverFile.filename);
         res.status(404).json({ error: 'فیلم مورد نظر پیدا نشد.' });
