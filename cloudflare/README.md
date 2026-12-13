@@ -1,26 +1,39 @@
 # Cloudflare migration
 
-This folder is the staged Cloudflare Workers migration for the existing Express + SQLite application.
+This folder contains the staged Cloudflare Workers migration for the existing Express + SQLite application.
 
-## Resources
+## Cloudflare resources
 
-- Worker: `sinma3-school-cinema` (configuration only; not deployed yet)
+- Worker name: `sinma3-school-cinema` (not deployed)
 - D1 database: `sinma3-school-cinema`
 - D1 database ID: `91d2cce9-560d-424b-8cee-7cf10f41fec0`
-- D1 jurisdiction: EU
-- Primary region: EEUR
-- R2: not enabled; no subscription or payment method was added.
+- D1 jurisdiction: EU; primary region EEUR
+- R2: not enabled. No paid plan or payment method was added.
 
-## Current status
+## Implemented in this branch
 
-- D1 database was created and the tables/indexes were initialized.
-- The D1 schema mirrors the current SQLite tables for users, videos, likes, and private chat.
-- The Worker entrypoint currently exposes a database health check only.
-- Existing Express routes, cookie sessions, WebSocket chat, and filesystem uploads are not yet migrated.
-- The frontend is configured as Workers Static Assets and must be built before deployment.
+- Worker API routes for health, registration, login/logout, current user, video listing/search/likes/views, admin user listing, and private chat.
+- D1-backed storage for user accounts, lesson metadata, likes, and messages.
+- HMAC-signed, HttpOnly, Secure, SameSite=Lax session cookie with a seven-day expiry.
+- PBKDF2-SHA256 password hashes for newly created accounts.
+- WebSocket chat polling fallback.
+- Same-origin mutation guard requiring the frontend's `X-Requested-With: XMLHttpRequest` header.
+- Static frontend build and Wrangler dry-run validation in GitHub Actions.
 
-## Migration constraints
+## Not implemented yet
 
-The current Node.js server uses Express, `node:sqlite`, local filesystem writes, `ffprobe`, and the `ws` package. These cannot be deployed unchanged as a normal Workers application. Migrate each API route to the Workers request model and D1 prepared statements. Replace WebSocket chat with a supported realtime design or a carefully designed polling fallback. Do not copy production data until the public-repository database exposure has been reviewed and the user confirms which data must be retained.
+- Worker deployment and production secrets.
+- Video/cover upload, storage, and streaming. Worker POST/PATCH video endpoints deliberately return HTTP 503 until a storage backend is configured.
+- Migration of legacy SQLite users or media. Old scrypt password hashes are not compatible with the new PBKDF2 verifier.
+- Login/register rate limiting and full production security review.
+- End-to-end browser tests against a deployed Worker.
 
-Video uploads remain intentionally disabled in this Cloudflare stage because R2 requires account billing activation. Do not enable a paid service or configure a card without explicit user approval.
+The D1 database is currently empty. No student accounts or lesson content have been migrated.
+
+## Deployment constraints
+
+The original Node.js application uses Express, `node:sqlite`, local filesystem writes, `ffprobe`, and the `ws` package. It cannot run unchanged on Workers. The Worker API is a separate migration implementation.
+
+Before deployment, set `SESSION_SECRET` (at least 32 characters), `ADMIN_USERNAME`, and `ADMIN_PASSWORD` (at least 12 characters) as Worker secrets. Never commit these values or send them in chat. The admin account is seeded on the first API request after secrets are configured.
+
+Do not enable R2, Cloudflare Stream, paid billing, or a payment method without explicit approval. Do not use real student information until privacy and security checks, rate limiting, storage, and end-to-end tests are complete.
