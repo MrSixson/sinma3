@@ -134,7 +134,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- class3stream/data/school_cinema.db
-          git add -u -- class3stream/data/school_cinema.db-wal class3stream/data/school_cinema.db-shm
+          git add -u -- class3stream/data/school_cinema.db-wal
           if git diff --cached --quiet; then
             echo "No database changes to commit."
           else
