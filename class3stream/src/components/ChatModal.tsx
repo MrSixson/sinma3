@@ -279,12 +279,7 @@ export function ChatModal({
     [threads, selectedStudentId]
   );
 
-  const connectionLabel =
-    wsStatus === 'connected'
-      ? 'اتصال زنده برقرار است'
-      : wsStatus === 'reconnecting'
-        ? 'در حال اتصال مجدد...'
-        : 'حالت همگام‌سازی خودکار';
+  const connectionLabel = 'همگام‌سازی خودکار هر ۴ ثانیه';
 
   return (
     <AnimatePresence>
