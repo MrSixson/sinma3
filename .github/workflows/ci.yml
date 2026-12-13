@@ -16,6 +16,37 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Audit tracked SQLite data (counts only)
+        run: |
+          python - <<'PY'
+          import os
+          import sqlite3
+
+          path = "class3stream/data/school_cinema.db"
+          if not os.path.exists(path):
+              print("Legacy SQLite database: not present")
+              raise SystemExit(0)
+
+          db = sqlite3.connect(path)
+          tables = {row[0] for row in db.execute(
+              "SELECT name FROM sqlite_master WHERE type='table'"
+          )}
+          counts = {}
+          for table in ("users", "videos", "chat_messages", "video_likes"):
+              if table in tables:
+                  counts[table] = db.execute(
+                      f'SELECT COUNT(*) FROM "{table}"'
+                  ).fetchone()[0]
+              else:
+                  counts[table] = "missing"
+          db.close()
+
+          print("Legacy SQLite record counts (no row contents are printed):")
+          for table, count in counts.items():
+              print(f"  {table}: {count}")
+          if any(isinstance(v, int) and v > 0 for v in counts.values()):
+              print("::warning::The tracked SQLite database contains records. Review privacy and remove exposed data/history before public deployment.")
+          PY
       - name: Install dependencies
         working-directory: class3stream
         run: npm install
