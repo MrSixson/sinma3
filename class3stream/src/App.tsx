@@ -131,60 +131,9 @@ export default function App() {
       setIncomingChatMessage(null);
       return;
     }
-
-    let closedByUser = false;
-    let reconnectTimer: number | null = null;
-    let ws: WebSocket | null = null;
-    let attempt = 0;
-
-    const connect = () => {
-      if (closedByUser) return;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      ws = new WebSocket(`${protocol}//${window.location.host}/ws/chat`);
-
-      ws.onopen = () => {
-        attempt = 0;
-        const token = getAuthToken();
-        if (token && ws?.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'auth', token }));
-        }
-        setWsStatus('connected');
-        refreshUnreadChat();
-      };
-
-      ws.onmessage = (event) => {
-        try {
-          const data = JSON.parse(String(event.data)) as {
-            type?: string;
-            message?: ChatMessage;
-          };
-          if (data.type === 'chat:message' && data.message) {
-            setIncomingChatMessage(data.message);
-            if (data.message.senderRole !== user.role) {
-              setUnreadChatCount((prev) => prev + 1);
-            }
-          }
-        } catch {
-          // Ignore malformed frame
-        }
-      };
-
-      ws.onclose = () => {
-        if (closedByUser) return;
-        setWsStatus('reconnecting');
-        const delay = Math.min(1000 * 2 ** attempt, 10000);
-        attempt += 1;
-        reconnectTimer = window.setTimeout(connect, delay);
-      };
-    };
-
-    connect();
-
-    return () => {
-      closedByUser = true;
-      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
-      if (ws) ws.close();
-    };
+    setWsStatus('connected');
+    const timer = window.setInterval(refreshUnreadChat, 10000);
+    return () => window.clearInterval(timer);
   }, [user, refreshUnreadChat]);
 
   const openAuth = (mode: 'login' | 'register', notice: string | null = null) => {
