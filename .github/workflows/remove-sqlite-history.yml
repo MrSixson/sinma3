@@ -1,0 +1,66 @@
+name: Remove SQLite files from Git history
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_history_rewrite:
+        description: "This rewrites all branch history and removes database files from every reachable commit."
+        required: true
+        type: choice
+        options:
+          - I_UNDERSTAND_AND_REWRITE
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sinma3-history-rewrite
+  cancel-in-progress: false
+
+jobs:
+  rewrite:
+    if: inputs.confirm_history_rewrite == 'I_UNDERSTAND_AND_REWRITE'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Fetch every branch and tag
+        run: |
+          git fetch origin --prune '+refs/heads/*:refs/heads/*'
+          git fetch origin --force --tags
+
+      - name: Remove SQLite database files from all history
+        run: |
+          python -m pip install --user git-filter-repo
+          export PATH="$HOME/.local/bin:$PATH"
+          git filter-repo --force \
+            --path-glob '*.db' \
+            --path-glob '*.db-wal' \
+            --path-glob '*.db-shm' \
+            --path-glob '*.sqlite' \
+            --path-glob '*.sqlite3' \
+            --path-glob '*.sqlite-wal' \
+            --path-glob '*.sqlite-shm' \
+            --invert-paths
+
+      - name: Push rewritten branches and tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          git remote remove origin || true
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git"
+          git push --force origin --all
+          git push --force origin --tags
+
+      - name: Verify database paths are absent from reachable history
+        run: |
+          if git rev-list --objects --all | grep -Ei '\\.(db|db-wal|db-shm|sqlite|sqlite3|sqlite-wal|sqlite-shm)$'; then
+            echo "Database-related paths are still reachable from refs."
+            exit 1
+          fi
+          echo "Verified: no matching SQLite database paths remain in reachable refs."
