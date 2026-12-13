@@ -1,0 +1,18 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/schema.json",
+  "name": "sinma3-school-cinema",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-13",
+  "assets": {
+    "directory": "../class3stream/dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sinma3-school-cinema",
+      "database_id": "91d2cce9-560d-424b-8cee-7cf10f41fec0"
+    }
+  ]
+}
