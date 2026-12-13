@@ -1,3 +1,9 @@
+import coverMath from './assets/images/cover_math_third_grade_1797162866051.jpg';
+import coverScience from './assets/images/cover_science_third_grade_1797162866333.jpg';
+import coverPersian from './assets/images/cover_persian_literature_1797162867846.jpg';
+import coverSocial from './assets/images/cover_social_studies_1797162868030.jpg';
+import coverClassroom from './assets/images/hero_classic_cinema_classroom_1797162866629.jpg';
+
 export type UserRole = 'admin' | 'student';
 
 export interface User {
@@ -68,10 +74,10 @@ export const SUBJECTS = [
 export const UPLOAD_SUBJECTS = SUBJECTS.filter((s) => s !== 'همه درس‌ها');
 
 export const PRESET_COVERS: Record<string, string> = {
-  'ریاضی': '/src/assets/images/cover_math_third_grade_1797162866051.jpg',
-  'علوم تجربی': '/src/assets/images/cover_science_third_grade_1797162866333.jpg',
-  'فارسی': '/src/assets/images/cover_persian_literature_1797162867846.jpg',
-  'مطالعات اجتماعی': '/src/assets/images/cover_social_studies_1797162868030.jpg',
-  'هدیه‌های آسمان': '/src/assets/images/cover_persian_literature_1797162867846.jpg',
-  'هنر و خلاقیت': '/src/assets/images/hero_classic_cinema_classroom_1797162866629.jpg',
+  'ریاضی': coverMath,
+  'علوم تجربی': coverScience,
+  'فارسی': coverPersian,
+  'مطالعات اجتماعی': coverSocial,
+  'هدیه‌های آسمان': coverPersian,
+  'هنر و خلاقیت': coverClassroom,
 };
