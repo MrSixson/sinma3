@@ -124,6 +124,34 @@ export function ChatModal({
     loadMessages(selectedStudentId);
   }, [isOpen, isAdmin, selectedStudentId, loadMessages]);
 
+  // Cloudflare Workers use authenticated polling instead of a persistent WebSocket.
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    const sync = async () => {
+      try {
+        if (isAdmin) {
+          const [threadRes, messageRes] = await Promise.all([
+            fetchChatThreads(),
+            selectedStudentId ? fetchChatMessages(selectedStudentId) : Promise.resolve({ messages: [] as ChatMessage[] }),
+          ]);
+          if (!active) return;
+          setThreads(threadRes.threads);
+          if (selectedStudentId) setMessages(messageRes.messages);
+        } else {
+          const messageRes = await fetchChatMessages();
+          if (!active) return;
+          setMessages(messageRes.messages);
+        }
+        onUnreadRefresh();
+      } catch {
+        // Keep the last successfully loaded messages during temporary network issues.
+      }
+    };
+    const timer = window.setInterval(sync, 4000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [isOpen, isAdmin, selectedStudentId, onUnreadRefresh]);
+
   // Handle real-time WebSocket message pushed from App
   useEffect(() => {
     if (!isOpen || !incomingMessage) return;
