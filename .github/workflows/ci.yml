@@ -35,6 +35,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Install frontend dependencies
+        working-directory: class3stream
+        run: npm install
+      - name: Build frontend assets
+        working-directory: class3stream
+        run: npm run build
       - name: Install Wrangler
         working-directory: cloudflare
         run: npm install
