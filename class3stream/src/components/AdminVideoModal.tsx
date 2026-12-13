@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { AlertCircle, Film, Link2, Upload, X } from 'lucide-react';
+import { AlertCircle, Film, Link2, X } from 'lucide-react';
 import { PRESET_COVERS, UPLOAD_SUBJECTS, type VideoItem } from '../types';
 import { createVideo, updateVideo } from '../api/client';
 
