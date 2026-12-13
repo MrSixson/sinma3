@@ -6,9 +6,6 @@ on:
   pull_request:
     branches: [main]
 
-permissions:
-  contents: write
-
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -28,61 +25,3 @@ jobs:
       - name: Build frontend
         working-directory: class3stream
         run: npm run build
-
-  cleanup-test-videos:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout pushed branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
-      - name: Delete test video records only
-        run: |
-          python - <<'PY'
-          import os
-          import sqlite3
-
-          path = "class3stream/data/school_cinema.db"
-          if not os.path.exists(path):
-              print("Database not found; nothing to clean.")
-              raise SystemExit(0)
-
-          db = sqlite3.connect(path)
-          tables = {row[0] for row in db.execute(
-              "SELECT name FROM sqlite_master WHERE type='table'"
-          )}
-          if "videos" not in tables:
-              print("Videos table not found; nothing to clean.")
-              db.close()
-              raise SystemExit(0)
-
-          before = db.execute("SELECT COUNT(*) FROM videos").fetchone()[0]
-          db.execute("BEGIN IMMEDIATE")
-          db.execute("DELETE FROM videos")
-          db.commit()
-          if db.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal":
-              db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-              db.execute("PRAGMA journal_mode=DELETE")
-          db.close()
-
-          for suffix in ("-wal", "-shm"):
-              sidecar = path + suffix
-              if os.path.exists(sidecar):
-                  os.remove(sidecar)
-
-          print(f"Deleted video records: {before}")
-          print("The users, chat_messages, and all other tables were left unchanged.")
-          PY
-      - name: Commit cleaned database
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- class3stream/data/school_cinema.db
-          git add -u -- class3stream/data/school_cinema.db-wal
-          if git diff --cached --quiet; then
-            echo "No database changes to commit."
-          else
-            git commit -m "chore: remove test video records from legacy database"
-            git push
-          fi
