@@ -2,7 +2,7 @@ name: Build and type-check
 
 on:
   push:
-    branches: [main]
+    branches: [main, cloudflare-migration]
   pull_request:
     branches: [main]
 
@@ -25,3 +25,19 @@ jobs:
       - name: Build frontend
         working-directory: class3stream
         run: npm run build
+
+  cloudflare-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Wrangler
+        working-directory: cloudflare
+        run: npm install
+      - name: Validate Worker bundle
+        working-directory: cloudflare
+        run: npx wrangler deploy --dry-run
