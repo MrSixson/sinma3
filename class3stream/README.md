@@ -1,20 +1,42 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# سینما درس سوم
 
-# Run and deploy your AI Studio app
+وب‌سایت آموزشی فارسی برای نمایش ویدیوهای درسی پایه سوم، همراه با حساب دانش‌آموزان، پنل مدیریت و گفت‌وگوی خصوصی با معلم.
 
-This contains everything you need to run your app locally.
+## پیش‌نیازها
 
-View your app in AI Studio: https://ai.studio/apps/3034d4eb-d5bb-494e-a3be-bf5828043e79
+- Node.js نسخه 24 یا جدیدتر
+- فضای ذخیره‌سازی دائمی و قابل نوشتن برای دیتابیس و فایل‌های آپلودی
 
-## Run Locally
+## اجرای محلی
 
-**Prerequisites:**  Node.js
+```bash
+npm install
+```
 
+فایل `.env.example` را به `.env` کپی کنید و مقادیر لازم را تنظیم کنید. برای اجرای محلی، `NODE_ENV=development` بگذارید و برای مدیر یک رمز عبور قوی تعیین کنید.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+```bash
+npm run dev
+```
+
+## ساخت و اجرای نسخه نهایی
+
+```bash
+npm run lint
+npm run build
+npm start
+```
+
+در محیط واقعی، `NODE_ENV=production`، `SESSION_SECRET` (حداقل ۳۲ کاراکتر)، `ADMIN_USERNAME` و `ADMIN_PASSWORD` (حداقل ۱۲ کاراکتر) باید از تنظیمات امن هاست وارد شوند.
+
+## دیتابیس و آپلود ویدیو
+
+دیتابیس SQLite و فایل‌های ویدیو/کاور در مسیر `DATA_DIR` نگهداری می‌شوند. مقدار این متغیر را به یک دیسک دائمی هاست متصل کنید. مسیر پیش‌فرض `./data` است.
+
+- سقف هر ویدیو: ۲۵۰ مگابایت
+- سقف هر تصویر کاور: ۱۰ مگابایت
+- برای SQLite با WAL فقط یک نمونه سرور روی یک دیسک محلی دائمی اجرا کنید.
+- از کل پوشه `DATA_DIR` به‌صورت منظم نسخه پشتیبان تهیه کنید.
+- دیتابیس و فایل‌های آپلودی را داخل GitHub نگه ندارید.
+
+راهنمای کامل استقرار در [DEPLOYMENT.md](./DEPLOYMENT.md) قرار دارد.
