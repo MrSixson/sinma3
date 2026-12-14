@@ -145,12 +145,11 @@ Deno.serve(async(req:Request)=>{
   }
   if(action==="view"){
     const id=String(body.id||"");
-    const {data,error}=await db.from("cinema_videos").select("views_count").eq("id",id).single();
+    if(!id) throw new Error("شناسه فیلم نامعتبر است.");
+    const {data,error}=await db.rpc("increment_cinema_video_view",{p_video_id:id});
     if(error) throw error;
-    const next=Number(data.views_count||0)+1;
-    const {error:updateError}=await db.from("cinema_videos").update({views_count:next}).eq("id",id);
-    if(updateError) throw updateError;
-    return reply({viewsCount:next},200,origin);
+    if(data===null || data===undefined) throw new Error("فیلم پیدا نشد.");
+    return reply({viewsCount:Number(data)},200,origin);
   }
   return reply({error:"درخواست نامعتبر است."},400,origin);
  }catch(e){
