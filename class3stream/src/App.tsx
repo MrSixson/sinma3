@@ -101,6 +101,36 @@ export default function App() {
 
   const videoRequestId = useRef(0);
 
+
+  const loadSession = useCallback(async () => {
+    try {
+      const meRes = await fetchMe();
+      setUser(meRes.user);
+    } catch {
+      setUser(null);
+    }
+  }, []);
+
+  const loadVideos = useCallback(async () => {
+    const requestId = ++videoRequestId.current;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const videosRes = await fetchVideos({
+        subject: selectedSubject,
+        q: searchQuery,
+        sort: sortMode,
+      });
+      if (requestId === videoRequestId.current) setVideos(videosRes.videos);
+    } catch (err) {
+      if (requestId === videoRequestId.current) {
+        setLoadError(err instanceof Error ? err.message : 'خطا در دریافت لیست فیلم‌ها.');
+      }
+    } finally {
+      if (requestId === videoRequestId.current) setLoading(false);
+    }
+  }, [selectedSubject, searchQuery, sortMode]);
+
   useEffect(() => {
     let active = true;
     let wasOnline = false;
@@ -153,35 +183,6 @@ export default function App() {
       window.removeEventListener('offline', onOffline);
     };
   }, [loadSession, loadVideos]);
-
-  const loadSession = useCallback(async () => {
-    try {
-      const meRes = await fetchMe();
-      setUser(meRes.user);
-    } catch {
-      setUser(null);
-    }
-  }, []);
-
-  const loadVideos = useCallback(async () => {
-    const requestId = ++videoRequestId.current;
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const videosRes = await fetchVideos({
-        subject: selectedSubject,
-        q: searchQuery,
-        sort: sortMode,
-      });
-      if (requestId === videoRequestId.current) setVideos(videosRes.videos);
-    } catch (err) {
-      if (requestId === videoRequestId.current) {
-        setLoadError(err instanceof Error ? err.message : 'خطا در دریافت لیست فیلم‌ها.');
-      }
-    } finally {
-      if (requestId === videoRequestId.current) setLoading(false);
-    }
-  }, [selectedSubject, searchQuery, sortMode]);
 
   const loadAll = useCallback(() => {
     void loadSession();
