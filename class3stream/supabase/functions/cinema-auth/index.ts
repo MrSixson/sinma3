@@ -46,7 +46,9 @@ Deno.serve(async (req: Request) => {
       if (error || !data.user) return json({ user: null }, 200, origin);
       return json({ user: await profileFor(data.user.id) }, 200, origin);
     }
-    const rawName = action === "register" ? String(body.firstName ?? "") + " " + String(body.lastName ?? "") : String(body.name ?? "");
+    const rawName = action === "register"
+      ? (String(body.username ?? "").trim() || String(body.firstName ?? "") + " " + String(body.lastName ?? ""))
+      : String(body.name ?? "");
     const normalized = normalizeName(rawName);
     if (!normalized || normalized.length > 85) return json({ error: "نام واردشده معتبر نیست." }, 400, origin);
     const nameHash = await sha256(normalized);
@@ -67,7 +69,9 @@ Deno.serve(async (req: Request) => {
       const lastName = String(body.lastName ?? "").trim();
       const password = String(body.password ?? "");
       const confirmPassword = String(body.confirmPassword ?? "");
+      const requestedUsername = String(body.username ?? "").trim();
       if (!firstName || !lastName || firstName.length > 40 || lastName.length > 40) return json({ error: "نام و نام خانوادگی الزامی است و باید حداکثر ۴۰ نویسه باشد." }, 400, origin);
+      if (requestedUsername.length > 40) return json({ error: "نام کاربری باید حداکثر ۴۰ نویسه باشد." }, 400, origin);
       if (password.length < 8 || password.length > 128) return json({ error: "رمز عبور باید حداقل ۸ نویسه باشد." }, 400, origin);
       if (password !== confirmPassword) return json({ error: "رمز عبور و تکرار آن یکسان نیست." }, 400, origin);
       if (!await takeLimit("register:ip:" + ipHash, 5, 3600)) return json({ error: "تعداد ثبت‌نام از این اتصال بیش از حد مجاز است. یک ساعت دیگر تلاش کنید." }, 429, origin, { "Retry-After": "3600" });
