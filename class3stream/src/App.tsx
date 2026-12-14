@@ -31,9 +31,16 @@ import { AdminVideoModal } from './components/AdminVideoModal';
 import { AdminUsersModal } from './components/AdminUsersModal';
 import { ChatModal } from './components/ChatModal';
 
+const bundledImages = import.meta.glob('./assets/images/*', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+}) as Record<string, string>;
+
 function resolveCoverUrl(url: string): string {
-  if (url.startsWith('/src/assets/')) {
-    return `${import.meta.env.BASE_URL}${url.slice(1)}`;
+  if (url.startsWith('/src/assets/images/')) {
+    const filename = url.split('/').pop() ?? '';
+    return bundledImages['./assets/images/' + filename] ?? url;
   }
   return url;
 }
