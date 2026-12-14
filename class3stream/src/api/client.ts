@@ -87,6 +87,25 @@ export async function logoutAccount(): Promise<void> {
   if (error) throw error;
 }
 
+async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  headers.set('X-Requested-With', 'XMLHttpRequest');
+
+  if (inMemoryToken) headers.set('Authorization', `Bearer ${inMemoryToken}`);
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+    credentials: 'include',
+  });
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (!response.ok) throw new Error(data.error || 'خطایی در ارتباط با سرور رخ داد.');
+  return data;
+}
+
 export async function fetchRegisteredUsers(): Promise<{ users: RegisteredUserSummary[] }> {
   return apiFetch<{ users: RegisteredUserSummary[] }>('/api/admin/users');
 }
