@@ -38,9 +38,9 @@ const bundledImages = import.meta.glob('./assets/images/*', {
 }) as Record<string, string>;
 
 function resolveCoverUrl(url: string): string {
-  if (url.startsWith('/src/assets/images/')) {
-    const filename = url.split('/').pop() ?? '';
-    return bundledImages['./assets/images/' + filename] ?? url;
+  const match = url.match(/(?:^|\\/)src\\/assets\\/images\\/([^/?#]+)/);
+  if (match?.[1]) {
+    return bundledImages['./assets/images/' + match[1]] ?? url;
   }
   return url;
 }
