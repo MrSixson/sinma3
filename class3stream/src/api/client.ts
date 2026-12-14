@@ -208,21 +208,43 @@ export async function updateVideo(videoId:string,formData:FormData):Promise<{vid
   });
 }
 
-export async function uploadVideoWithProgress(formData:FormData,onProgress:(percent:number)=>void):Promise<{video:VideoItem}> {
+export async function uploadVideoWithProgress(
+  formData:FormData,
+  onProgress:(percent:number,remainingSeconds:number|null)=>void
+):Promise<{video:VideoItem}> {
   const file=formData.get('video');
   if(!(file instanceof File)) throw new Error('فایل ویدیو انتخاب نشده است.');
   const signed=await videoRequest<{path:string;token:string;bucket:string}>('prepare-upload',{
     kind:'video',fileName:file.name,mime:file.type,size:file.size,
   });
-  onProgress(5);
-  const {error}=await supabase.storage.from(signed.bucket).uploadToSignedUrl(signed.path,signed.token,file,{
-    contentType:file.type,upsert:false,
+  const startedAt=Date.now();
+  await new Promise<void>((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();
+    const encodedPath=signed.path.split('/').map(encodeURIComponent).join('/');
+    const url=\`\${SUPABASE_URL}/storage/v1/object/upload/sign/\${encodeURIComponent(signed.bucket)}/\${encodedPath}?token=\${encodeURIComponent(signed.token)}\`;
+    xhr.open('PUT',url);
+    xhr.setRequestHeader('apikey',SUPABASE_PUBLISHABLE_KEY);
+    xhr.setRequestHeader('Content-Type',file.type||'application/octet-stream');
+    xhr.setRequestHeader('x-upsert','false');
+    xhr.upload.onprogress=(event)=>{
+      if(!event.lengthComputable) return;
+      const elapsed=(Date.now()-startedAt)/1000;
+      const rate=elapsed>0?event.loaded/elapsed:0;
+      const remaining=rate>0?Math.ceil((event.total-event.loaded)/rate):null;
+      onProgress(Math.round(Math.min(1,event.loaded/event.total)*88),remaining);
+    };
+    xhr.onload=()=>{
+      if(xhr.status>=200&&xhr.status<300){onProgress(88,0);resolve();}
+      else reject(new Error(\`آپلود ویدیو ناموفق بود (HTTP \${xhr.status}).\`));
+    };
+    xhr.onerror=()=>reject(new Error('ارتباط هنگام آپلود قطع شد. اتصال اینترنت را بررسی و دوباره تلاش کنید.'));
+    xhr.onabort=()=>reject(new Error('آپلود لغو شد.'));
+    xhr.send(file);
   });
-  if(error) throw error;
-  onProgress(88);
   let coverPath:string|undefined;
   const cover=formData.get('cover');
   if(cover instanceof File && cover.size>0) {
+    onProgress(90,null);
     const coverSigned=await videoRequest<{path:string;token:string;bucket:string}>('prepare-upload',{
       kind:'cover',fileName:cover.name,mime:cover.type,size:cover.size,
     });
@@ -232,6 +254,7 @@ export async function uploadVideoWithProgress(formData:FormData,onProgress:(perc
     if(coverError) throw coverError;
     coverPath=coverSigned.path;
   }
+  onProgress(96,null);
   const presetCover=formData.get('presetCover');
   const result=await videoRequest<{video:VideoItem}>('publish',{
     title:formData.get('title'),subject:formData.get('subject'),lessonNumber:formData.get('lessonNumber'),
@@ -239,7 +262,6 @@ export async function uploadVideoWithProgress(formData:FormData,onProgress:(perc
     videoPath:signed.path,videoMime:file.type,coverPath,
     coverUrl:!coverPath && typeof presetCover==='string' ? presetCover : undefined,
   });
-  onProgress(100);
+  onProgress(100,0);
   return result;
 }
-
