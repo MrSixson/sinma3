@@ -97,10 +97,15 @@ export default function App() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
-  const [networkStatus, setNetworkStatus] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [networkStatus, setNetworkStatus] = useState<'checking' | 'online' | 'offline'>('online');
   const [connectionCheckKey, setConnectionCheckKey] = useState(0);
 
   const videoRequestId = useRef(0);
+  const loadVideosRef = useRef(loadVideos);
+
+  useEffect(() => {
+    loadVideosRef.current = loadVideos;
+  }, [loadVideos]);
 
 
   const loadSession = useCallback(async () => {
@@ -134,56 +139,71 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    let wasOnline: boolean | null = null;
+    let wasOnline = true;
+    let consecutiveFailures = 0;
     let checking = false;
 
     const checkConnection = async () => {
       if (checking || !active) return;
       if (!navigator.onLine) {
         wasOnline = false;
+        consecutiveFailures = 3;
         setNetworkStatus('offline');
         return;
       }
+
       checking = true;
       try {
+        // Any HTTP response means the browser reached Supabase. A timeout or
+        // network exception must happen repeatedly before showing an offline screen.
         await fetch(`${SUPABASE_URL}/rest/v1/`, {
           method: 'GET',
           headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
           cache: 'no-store',
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(12000),
         });
         if (!active) return;
+
+        consecutiveFailures = 0;
         setNetworkStatus('online');
-        if (wasOnline === false) {
+        if (!wasOnline) {
           void loadSession();
-          void loadVideos();
+          void loadVideosRef.current();
         }
         wasOnline = true;
       } catch {
         if (!active) return;
-        wasOnline = false;
-        setNetworkStatus('offline');
+        consecutiveFailures += 1;
+        // A single slow Supabase response is not proof that the device is offline.
+        if (consecutiveFailures >= 3) {
+          wasOnline = false;
+          setNetworkStatus('offline');
+        }
       } finally {
         checking = false;
       }
     };
 
     void checkConnection();
-    const onOnline = () => { void checkConnection(); };
+    const onOnline = () => {
+      consecutiveFailures = 0;
+      void checkConnection();
+    };
     const onOffline = () => {
       wasOnline = false;
+      consecutiveFailures = 3;
       setNetworkStatus('offline');
     };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
-    const interval = window.setInterval(() => { void checkConnection(); }, 5000);
+    const interval = window.setInterval(() => { void checkConnection(); }, 15000);
     return () => {
       active = false;
       window.clearInterval(interval);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [loadSession, loadVideos, connectionCheckKey]);
+  }, [loadSession, connectionCheckKey]);
 
   const loadAll = useCallback(() => {
     void loadSession();
@@ -385,7 +405,7 @@ export default function App() {
               {networkStatus === 'checking' ? 'چند لحظه صبر کن تا اتصال بررسی بشه.' : 'به محض اینکه اینترنت وصل بشه، خودکار وارد سایت می‌شی. لازم نیست صفحه رو ببندی یا دوباره باز کنی.'}
             </p>
             {networkStatus === 'offline' && (
-              <button type="button" onClick={() => { setNetworkStatus('checking'); setConnectionCheckKey((value) => value + 1); }} className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B365D] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[#142947]">
+              <button type="button" onClick={() => { setNetworkStatus('online'); setConnectionCheckKey((value) => value + 1); }} className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B365D] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[#142947]">
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 بررسی دوباره اتصال
               </button>
