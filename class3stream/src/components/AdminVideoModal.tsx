@@ -321,7 +321,7 @@ export function AdminVideoModal({
                     htmlFor="video-subject"
                     className="block text-sm font-medium text-[#182230] mb-1.5"
                   >
-                    درس پایه سوم
+                    درس پایه دوم
                   </label>
                   <select
                     id="video-subject"
