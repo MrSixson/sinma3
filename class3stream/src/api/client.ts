@@ -221,7 +221,7 @@ export async function uploadVideoWithProgress(
   await new Promise<void>((resolve,reject)=>{
     const xhr=new XMLHttpRequest();
     const encodedPath=signed.path.split('/').map(encodeURIComponent).join('/');
-    const url=\`\${SUPABASE_URL}/storage/v1/object/upload/sign/\${encodeURIComponent(signed.bucket)}/\${encodedPath}?token=\${encodeURIComponent(signed.token)}\`;
+    const url = `${SUPABASE_URL}/storage/v1/object/upload/sign/${encodeURIComponent(signed.bucket)}/${encodedPath}?token=${encodeURIComponent(signed.token)}`;
     xhr.open('PUT',url);
     xhr.setRequestHeader('apikey',SUPABASE_PUBLISHABLE_KEY);
     xhr.setRequestHeader('Content-Type',file.type||'application/octet-stream');
