@@ -40,6 +40,11 @@ Deno.serve(async (req: Request) => {
     const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
     if (!token) return reply({ error: "برای مشاهده فهرست دانش‌آموزان وارد حساب شوید." }, 401, origin);
 
+    const body = await req.json().catch(() => ({}));
+    if (String(body?.action ?? "") !== "users") {
+      return reply({ error: "درخواست نامعتبر است." }, 400, origin);
+    }
+
     const { data: authData, error: authError } = await auth.auth.getUser(token);
     if (authError || !authData.user) {
       return reply({ error: "نشست کاربری معتبر نیست. دوباره وارد شوید." }, 401, origin);
