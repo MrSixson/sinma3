@@ -98,6 +98,7 @@ export default function App() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [networkStatus, setNetworkStatus] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [connectionCheckKey, setConnectionCheckKey] = useState(0);
 
   const videoRequestId = useRef(0);
 
@@ -133,7 +134,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    let wasOnline = false;
+    let wasOnline: boolean | null = null;
     let checking = false;
 
     const checkConnection = async () => {
@@ -153,11 +154,11 @@ export default function App() {
         });
         if (!active) return;
         setNetworkStatus('online');
-        if (!wasOnline) {
-          wasOnline = true;
+        if (wasOnline === false) {
           void loadSession();
           void loadVideos();
         }
+        wasOnline = true;
       } catch {
         if (!active) return;
         wasOnline = false;
@@ -182,7 +183,7 @@ export default function App() {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [loadSession, loadVideos]);
+  }, [loadSession, loadVideos, connectionCheckKey]);
 
   const loadAll = useCallback(() => {
     void loadSession();
@@ -384,7 +385,7 @@ export default function App() {
               {networkStatus === 'checking' ? 'چند لحظه صبر کن تا اتصال بررسی بشه.' : 'به محض اینکه اینترنت وصل بشه، خودکار وارد سایت می‌شی. لازم نیست صفحه رو ببندی یا دوباره باز کنی.'}
             </p>
             {networkStatus === 'offline' && (
-              <button type="button" onClick={() => setNetworkStatus('checking')} className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B365D] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[#142947]">
+              <button type="button" onClick={() => { setNetworkStatus('checking'); setConnectionCheckKey((value) => value + 1); }} className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B365D] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[#142947]">
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 بررسی دوباره اتصال
               </button>
