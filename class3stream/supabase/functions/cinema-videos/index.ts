@@ -40,7 +40,7 @@ Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS") return new Response("ok",{headers:cors(origin)});
  if(req.method!=="POST") return reply({error:"متد نامعتبر است."},405,origin);
  try{
-  const token=req.headers.get("authorization")?.replace(/^Bearer\\s+/i,"")||"";
+  const token=req.headers.get("authorization")?.replace(/^Bearer\s+/i,"")||"";
   let profile:Profile|null=null;
   if(token) profile=await profileFor(token);
   const body=await req.json();
