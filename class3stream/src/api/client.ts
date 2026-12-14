@@ -277,10 +277,30 @@ export async function uploadVideoWithProgress(
     const coverSigned=await videoRequest<{path:string;token:string;bucket:string}>('prepare-upload',{
       kind:'cover',fileName:cover.name,mime:cover.type,size:cover.size,
     });
-    const {error:coverError}=await supabase.storage.from(coverSigned.bucket).uploadToSignedUrl(coverSigned.path,coverSigned.token,cover,{
-      contentType:cover.type,upsert:false,
+    const coverStartedAt=Date.now();
+    await new Promise<void>((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();
+      const encodedPath=coverSigned.path.split('/').map(encodeURIComponent).join('/');
+      const url = `${SUPABASE_URL}/storage/v1/object/upload/sign/${encodeURIComponent(coverSigned.bucket)}/${encodedPath}?token=${encodeURIComponent(coverSigned.token)}`;
+      xhr.open('PUT',url);
+      xhr.setRequestHeader('apikey',SUPABASE_PUBLISHABLE_KEY);
+      xhr.setRequestHeader('Content-Type',cover.type||'application/octet-stream');
+      xhr.setRequestHeader('x-upsert','false');
+      xhr.upload.onprogress=(event)=>{
+        if(!event.lengthComputable) return;
+        const elapsed=(Date.now()-coverStartedAt)/1000;
+        const rate=elapsed>0?event.loaded/elapsed:0;
+        const remaining=rate>0?Math.ceil((event.total-event.loaded)/rate):null;
+        onProgress(88+Math.round(Math.min(1,event.loaded/event.total)*8),remaining);
+      };
+      xhr.onload=()=>{
+        if(xhr.status>=200&&xhr.status<300){onProgress(96,0);resolve();}
+        else reject(new Error(`آپلود کاور ناموفق بود (HTTP ${xhr.status}).`));
+      };
+      xhr.onerror=()=>reject(new Error('ارتباط هنگام آپلود کاور قطع شد.'));
+      xhr.onabort=()=>reject(new Error('آپلود کاور لغو شد.'));
+      xhr.send(cover);
     });
-    if(coverError) throw coverError;
     coverPath=coverSigned.path;
   }
   onProgress(96,null);
