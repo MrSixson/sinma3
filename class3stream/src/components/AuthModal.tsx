@@ -32,6 +32,7 @@ export function AuthModal({
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [regUsername, setRegUsername] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
@@ -84,6 +85,7 @@ export function AuthModal({
       const { user } = await registerStudent({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
+        username: regUsername.trim() || undefined,
         password: regPassword,
         confirmPassword,
       });
@@ -243,6 +245,26 @@ export function AuthModal({
                 </form>
               ) : (
                 <form onSubmit={handleRegister} className="space-y-3.5">
+                  <div>
+                    <label
+                      htmlFor="reg-username"
+                      className="block text-sm font-medium text-[#182230] mb-1.5"
+                    >
+                      نام کاربری دلخواه (اختیاری)
+                    </label>
+                    <input
+                      id="reg-username"
+                      type="text"
+                      value={regUsername}
+                      onChange={(e) => setRegUsername(e.target.value)}
+                      placeholder="مثلاً: Saleh1383"
+                      autoComplete="username"
+                      maxLength={40}
+                      className="w-full px-3.5 py-2.5 bg-white border border-[#D8D2C5] rounded-xl text-sm text-[#182230] placeholder:text-[#8A94A6] focus:outline-none focus:border-[#1E3A5F] focus:ring-2 focus:ring-[#1E3A5F]/15"
+                    />
+                    <p className="text-xs text-[#596578] mt-1">اگر خالی بماند، نام و نام خانوادگی به‌عنوان نام کاربری استفاده می‌شود.</p>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label
