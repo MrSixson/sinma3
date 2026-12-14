@@ -72,6 +72,9 @@ Deno.serve(async (req: Request) => {
       const requestedUsername = String(body.username ?? "").trim();
       if (!firstName || !lastName || firstName.length > 40 || lastName.length > 40) return json({ error: "نام و نام خانوادگی الزامی است و باید حداکثر ۴۰ نویسه باشد." }, 400, origin);
       if (requestedUsername.length > 40) return json({ error: "نام کاربری باید حداکثر ۴۰ نویسه باشد." }, 400, origin);
+      if (requestedUsername && !/^[\\p{L}\\p{N}._-]+$/u.test(requestedUsername)) {
+        return json({ error: "نام کاربری فقط می‌تواند شامل حروف، عدد، نقطه، خط تیره و زیرخط باشد." }, 400, origin);
+      }
       if (password.length < 8 || password.length > 128) return json({ error: "رمز عبور باید حداقل ۸ نویسه باشد." }, 400, origin);
       if (password !== confirmPassword) return json({ error: "رمز عبور و تکرار آن یکسان نیست." }, 400, origin);
       if (!await takeLimit("register:ip:" + ipHash, 5, 3600)) return json({ error: "تعداد ثبت‌نام از این اتصال بیش از حد مجاز است. یک ساعت دیگر تلاش کنید." }, 429, origin, { "Retry-After": "3600" });
