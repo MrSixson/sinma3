@@ -110,36 +110,84 @@ export async function fetchRegisteredUsers(): Promise<{ users: RegisteredUserSum
   return apiFetch<{ users: RegisteredUserSummary[] }>('/api/admin/users');
 }
 
+async function chatRequest<T>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) throw new Error('برای استفاده از گفتگو ابتدا وارد حساب شوید.');
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/cinema-chat`, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${session.access_token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  const data = await response.json().catch(() => ({})) as T & { error?: string };
+  if (!response.ok) throw new Error(data.error || 'خطا در سرویس گفتگو.');
+  return data;
+}
+
 export async function fetchChatUnreadCount(): Promise<{ unreadCount: number }> {
-  return apiFetch<{ unreadCount: number }>('/api/chat/unread');
+  return chatRequest<{ unreadCount: number }>('unread');
 }
 
 export async function fetchChatThreads(): Promise<{ threads: ChatThread[] }> {
-  return apiFetch<{ threads: ChatThread[] }>('/api/chat/threads');
+  return chatRequest<{ threads: ChatThread[] }>('threads');
 }
 
-export async function fetchChatMessages(
-  studentId?: number
-): Promise<{ messages: ChatMessage[] }> {
-  const qs = studentId ? `?studentId=${encodeURIComponent(String(studentId))}` : '';
-  return apiFetch<{ messages: ChatMessage[] }>(`/api/chat/messages${qs}`);
+export async function fetchChatMessages(studentId?: number): Promise<{ messages: ChatMessage[] }> {
+  return chatRequest<{ messages: ChatMessage[] }>('messages', studentId ? { studentId } : {});
 }
 
 export async function sendChatMessage(payload: {
   body: string;
   studentId?: number;
 }): Promise<{ message: ChatMessage }> {
-  return apiFetch<{ message: ChatMessage }>('/api/chat/messages', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+  return chatRequest<{ message: ChatMessage }>('send', payload);
 }
 
 export async function markChatRead(studentId?: number): Promise<void> {
-  await apiFetch('/api/chat/read', {
-    method: 'POST',
-    body: JSON.stringify(studentId ? { studentId } : {}),
-  });
+  await chatRequest<{ ok: boolean }>('read', studentId ? { studentId } : {});
+}
+
+export function subscribeChatMessages(
+  onMessage: (message: ChatMessage) => void,
+  onStatus: (status: 'connected' | 'reconnecting' | 'disconnected') => void
+) {
+  const channel = supabase
+    .channel(`cinema-chat-${crypto.randomUUID()}`)
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'cinema_chat_messages' },
+      (payload) => {
+        const row = payload.new as {
+          id: string;
+          student_id: number;
+          sender_id: number;
+          sender_name: string;
+          sender_role: 'admin' | 'student';
+          body: string;
+          created_at: string;
+        };
+        onMessage({
+          id: row.id,
+          studentId: Number(row.student_id),
+          senderId: Number(row.sender_id),
+          senderName: row.sender_name,
+          senderRole: row.sender_role,
+          body: row.body,
+          createdAt: row.created_at,
+        });
+      }
+    )
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') onStatus('connected');
+      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') onStatus('reconnecting');
+      else if (status === 'CLOSED') onStatus('disconnected');
+    });
+  return () => {
+    void supabase.removeChannel(channel);
+  };
 }
 
 export async function fetchVideos(params: {
