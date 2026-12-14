@@ -282,7 +282,7 @@ export function ChatModal({
             <div className="flex items-center justify-between px-6 py-4 bg-white border-b border-[#E5E0D5] shrink-0">
               <div>
                 <h2 id="chat-modal-title" className="text-lg font-bold text-[#182230]">
-                  {isAdmin ? 'گفتگوی مستقیم با دانش‌آموزان' : 'گفتگو با آموزگار کلاس سوم'}
+                  {isAdmin ? 'گفتگوی مستقیم با دانش‌آموزان' : 'گفتگو با آموزگار کلاس دوم'}
                 </h2>
                 <p className="text-xs text-[#596578] mt-0.5">
                   {isAdmin
