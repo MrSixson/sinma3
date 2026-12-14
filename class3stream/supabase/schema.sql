@@ -45,6 +45,7 @@ create table if not exists public.cinema_chat_messages (
   student_id bigint not null references public.cinema_users(id) on delete cascade,
   sender_id bigint not null references public.cinema_users(id) on delete cascade,
   sender_role text not null check (sender_role in ('admin','student')),
+  sender_name text not null default '',
   body text not null check (char_length(body) between 1 and 4000),
   created_at timestamptz not null default now(),
   read_by_admin boolean not null default false,
