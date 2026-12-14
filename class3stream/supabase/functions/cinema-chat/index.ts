@@ -9,6 +9,9 @@ const headers = (origin: string | null) => ({
   "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
 });
 const admin = createClient(URL, SERVICE, { auth: { autoRefreshToken: false, persistSession: false } });
 const authClient = createClient(URL, ANON, { auth: { autoRefreshToken: false, persistSession: false } });
@@ -123,6 +126,13 @@ Deno.serve(async (req: Request) => {
     if (action === "send") {
       const messageBody = typeof body.body === "string" ? body.body.trim() : "";
       if (!messageBody || messageBody.length > 1000) return json({ error: "پیام باید بین ۱ تا ۱۰۰۰ نویسه باشد." }, 400, origin);
+      const { data: sendAttempts, error: limitError } = await admin.rpc("consume_cinema_auth_attempt", {
+        p_bucket_key: `chat:send:${profile.id}`,
+        p_limit: 30,
+        p_window_seconds: 60,
+      });
+      if (limitError) throw limitError;
+      if (Number(sendAttempts) > 30) return json({ error: "تعداد پیام‌ها بیش از حد مجاز است. یک دقیقه دیگر دوباره تلاش کنید." }, 429, origin);
       let studentId = profile.id;
       if (isAdmin) {
         studentId = Number(body.studentId);
