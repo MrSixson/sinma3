@@ -257,7 +257,7 @@ export function AuthModal({
                       type="text"
                       value={regUsername}
                       onChange={(e) => setRegUsername(e.target.value)}
-                      placeholder="مثلاً: Saleh1383"
+                      placeholder="مثلاً: علی امیری"
                       autoComplete="username"
                       maxLength={40}
                       className="w-full px-3.5 py-2.5 bg-white border border-[#D8D2C5] rounded-xl text-sm text-[#182230] placeholder:text-[#8A94A6] focus:outline-none focus:border-[#1E3A5F] focus:ring-2 focus:ring-[#1E3A5F]/15"
