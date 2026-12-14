@@ -31,6 +31,7 @@ export function AdminVideoModal({
   const [selectedPresetCover, setSelectedPresetCover] = useState<string>(PRESET_COVERS['ریاضی']);
 
   const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,6 +39,7 @@ export function AdminVideoModal({
     if (!isOpen) return;
     setError(null);
     setUploadProgress(0);
+    setRemainingSeconds(null);
     setVideoFile(null);
     setCoverFile(null);
 
@@ -138,7 +140,10 @@ export function AdminVideoModal({
         const res = await updateVideo(editingVideo.id, formData);
         onSaved(res.video, true);
       } else {
-        const res = await uploadVideoWithProgress(formData, setUploadProgress);
+        const res = await uploadVideoWithProgress(formData, (percent, remaining) => {
+          setUploadProgress(percent);
+          setRemainingSeconds(remaining);
+        });
         onSaved(res.video, false);
       }
     } catch (err) {
@@ -392,14 +397,18 @@ export function AdminVideoModal({
               {submitting && !isEdit && (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs text-[#182230]">
-                    <span>در حال بارگذاری فیلم روی سرور...</span>
+                    <span>{uploadProgress < 88 ? 'در حال آپلود فایل ویدیو...' : uploadProgress < 96 ? 'در حال ذخیره کاور...' : uploadProgress < 100 ? 'در حال انتشار فیلم...' : 'آپلود کامل شد'}</span>
                     <span className="tabular-nums font-semibold">{uploadProgress}%</span>
                   </div>
-                  <div className="w-full h-2 bg-[#EDEAE0] rounded-full overflow-hidden">
+                  <div className="w-full h-3 bg-[#EDEAE0] rounded-full overflow-hidden" role="progressbar" aria-label="پیشرفت آپلود ویدیو" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}>
                     <div
-                      className="h-full bg-[#1E3A5F] transition-all duration-150"
+                      className="h-full bg-[#1E3A5F] transition-[width] duration-200 ease-out"
                       style={{ width: `${uploadProgress}%` }}
                     />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-[#596578]">
+                    <span>{videoFile ? `حجم فایل: ${(videoFile.size / (1024 * 1024)).toFixed(1)} مگابایت` : ''}</span>
+                    <span>{uploadProgress < 88 ? (remainingSeconds === null ? 'در حال محاسبه زمان باقی‌مانده...' : remainingSeconds <= 0 ? 'تقریباً تمام شد' : `زمان باقی‌مانده: ${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}`) : uploadProgress < 100 ? 'در حال نهایی‌سازی انتشار...' : 'آماده نمایش در سایت'}</span>
                   </div>
                 </div>
               )}
