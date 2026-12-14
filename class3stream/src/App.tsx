@@ -31,6 +31,13 @@ import { AdminVideoModal } from './components/AdminVideoModal';
 import { AdminUsersModal } from './components/AdminUsersModal';
 import { ChatModal } from './components/ChatModal';
 
+function resolveCoverUrl(url: string): string {
+  if (url.startsWith('/src/assets/')) {
+    return `${import.meta.env.BASE_URL}${url.slice(1)}`;
+  }
+  return url;
+}
+
 function toPersianNumbers(n: number): string {
   const digits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
   return String(n).replace(/\d/g, (d) => digits[Number(d)] ?? d);
@@ -588,7 +595,7 @@ export default function App() {
 
                 <div className="relative w-full h-full rounded-xl overflow-hidden bg-[#162133]">
                   <img
-                    src="/src/assets/images/hero_classic_cinema_classroom_1797162866629.jpg"
+                    src={`${import.meta.env.BASE_URL}src/assets/images/hero_classic_cinema_classroom_1797162866629.jpg`}
                     alt="فضای کلاسیک انیمیشنی کلاس سوم با پروژکتور و کتاب‌های درسی"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
@@ -861,7 +868,7 @@ export default function App() {
                     >
                       {!imgFailed ? (
                         <img
-                          src={video.coverUrl}
+                          src={resolveCoverUrl(video.coverUrl)}
                           alt={video.title}
                           referrerPolicy="no-referrer"
                           onError={() =>
