@@ -70,8 +70,8 @@ export function AuthModal({
       setError('لطفاً نام و نام خانوادگی را کامل بنویسید.');
       return;
     }
-    if (regPassword.length < 6) {
-      setError('رمز عبور باید حداقل ۶ کاراکتر باشد.');
+    if (regPassword.length < 8) {
+      setError('رمز عبور باید حداقل ۸ کاراکتر باشد.');
       return;
     }
     if (regPassword !== confirmPassword) {
@@ -286,7 +286,7 @@ export function AuthModal({
                       htmlFor="reg-password"
                       className="block text-sm font-medium text-[#182230] mb-1.5"
                     >
-                      رمز عبور (حداقل ۶ کاراکتر)
+                      رمز عبور (حداقل ۸ کاراکتر)
                     </label>
                     <div className="relative">
                       <input
