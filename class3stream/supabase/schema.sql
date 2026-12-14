@@ -1,4 +1,4 @@
--- Cinema Lesson 3: isolated Supabase schema
+-- Cinema Lesson 2: isolated Supabase schema
 -- All application tables are prefixed with cinema_ to avoid existing Caspian tables.
 -- Keep service/secret keys on the server only. Do not expose them to the browser.
 
@@ -57,6 +57,20 @@ create index if not exists cinema_videos_subject_created_idx
 create index if not exists cinema_chat_student_created_idx
   on public.cinema_chat_messages(student_id,created_at);
 
+create or replace function public.increment_cinema_video_view(p_video_id text)
+returns bigint
+language sql
+security definer
+set search_path = public, pg_temp
+as $
+  update public.cinema_videos
+  set views_count = views_count + 1
+  where id = p_video_id
+  returning views_count;
+$;
+revoke all on function public.increment_cinema_video_view(text) from public, anon, authenticated;
+grant execute on function public.increment_cinema_video_view(text) to service_role;
+
 alter table public.cinema_meta enable row level security;
 alter table public.cinema_users enable row level security;
 alter table public.cinema_videos enable row level security;
@@ -73,7 +87,7 @@ insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values
  ('cinema-videos','cinema-videos',false,262144000,
   array['video/mp4','video/webm','video/quicktime']),
- ('cinema-covers','cinema-covers',false,10485760,
+ ('cinema-covers','cinema-covers',true,10485760,
   array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update set
  public = excluded.public,
