@@ -47,9 +47,35 @@ Deno.serve(async(req:Request)=>{
   const action=String(body.action||"");
   const requireAdmin=()=>{ if(!profile) throw new Error("برای انجام این کار وارد حساب شوید."); if(profile.role!=="admin") throw new Error("فقط معلم اجازه مدیریت فیلم‌ها را دارد."); };
   if(action==="list"){
-    const {data,error}=await db.from("cinema_videos").select("*").order("created_at",{ascending:false}).limit(200);
+    const {data,error}=await db.from("cinema_videos").select("*").order("created_at",{ascending:false}).limit(100);
     if(error) throw error;
-    const videos=await Promise.all((data||[]).map((v)=>videoDto(v,profile?.id??null)));
+    const rows=data||[];
+    if(!rows.length) return reply({videos:[]},200,origin);
+    const ids=rows.map(v=>v.id);
+    const paths=rows.map(v=>v.video_path);
+    const [{data:signedRows,error:signedError},{data:likes,error:likesError}]=await Promise.all([
+      db.storage.from("cinema-videos").createSignedUrls(paths,3600),
+      db.from("cinema_video_likes").select("video_id,user_id").in("video_id",ids)
+    ]);
+    if(signedError) throw signedError;
+    if(likesError) throw likesError;
+    const signedMap=new Map((signedRows||[]).map(x=>[x.path,x.signedUrl]));
+    const counts=new Map<string,number>();
+    const likedSet=new Set<number>();
+    for(const like of likes||[]){
+      counts.set(like.video_id,(counts.get(like.video_id)||0)+1);
+      if(profile && Number(like.user_id)===profile.id) likedSet.add(like.video_id);
+    }
+    const videos=rows.map(row=>{
+      let coverUrl="";
+      if(row.cover_path){
+        if(row.cover_path.startsWith("http://")||row.cover_path.startsWith("https://")||row.cover_path.startsWith("/")) coverUrl=row.cover_path;
+        else coverUrl=db.storage.from("cinema-covers").getPublicUrl(row.cover_path).data.publicUrl;
+      }
+      return {id:row.id,title:row.title,description:row.description,subject:row.subject,lessonNumber:row.lesson_number,
+        durationLabel:row.duration_label,coverUrl,streamUrl:signedMap.get(row.video_path)||"",viewsCount:Number(row.views_count||0),
+        likesCount:counts.get(row.id)||0,likedByMe:likedSet.has(row.id),authorName:"آموزگار",createdAt:row.created_at};
+    });
     return reply({videos},200,origin);
   }
   if(action==="prepare-upload"){
