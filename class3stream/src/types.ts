@@ -72,6 +72,6 @@ export const PRESET_COVERS: Record<string, string> = {
   'علوم تجربی': new URL('../assets/images/cover_science_third_grade_1797162866333.jpg', import.meta.url).href,
   'فارسی': new URL('../assets/images/cover_persian_literature_1797162867846.jpg', import.meta.url).href,
   'مطالعات اجتماعی': new URL('../assets/images/cover_social_studies_1797162868030.jpg', import.meta.url).href,
-  'هدیه‌های آسمان': import.meta.env.BASE_URL + 'src/assets/images/cover_persian_literature_1797162867846.jpg',
+  'هدیه‌های آسمان': new URL('../assets/images/cover_persian_literature_1797162867846.jpg', import.meta.url).href,
   'هنر و خلاقیت': new URL('../assets/images/hero_classic_cinema_classroom_1797162866629.jpg', import.meta.url).href,
 };
