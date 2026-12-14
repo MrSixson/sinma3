@@ -14,6 +14,8 @@ import {
   Trash2,
   UserCheck,
   Users,
+  WifiOff,
+  RefreshCw,
 } from 'lucide-react';
 import {
   deleteVideo,
@@ -30,6 +32,7 @@ import { VideoPlayerModal } from './components/VideoPlayerModal';
 import { AdminVideoModal } from './components/AdminVideoModal';
 import { AdminUsersModal } from './components/AdminUsersModal';
 import { ChatModal } from './components/ChatModal';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './lib/supabase';
 
 const bundledImages = import.meta.glob('./assets/images/*', {
   eager: true,
@@ -94,8 +97,62 @@ export default function App() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [networkStatus, setNetworkStatus] = useState<'checking' | 'online' | 'offline'>('checking');
 
   const videoRequestId = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    let wasOnline = false;
+    let checking = false;
+
+    const checkConnection = async () => {
+      if (checking || !active) return;
+      if (!navigator.onLine) {
+        wasOnline = false;
+        setNetworkStatus('offline');
+        return;
+      }
+      checking = true;
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/`, {
+          method: 'GET',
+          headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!active) return;
+        setNetworkStatus('online');
+        if (!wasOnline) {
+          wasOnline = true;
+          void loadSession();
+          void loadVideos();
+        }
+      } catch {
+        if (!active) return;
+        wasOnline = false;
+        setNetworkStatus('offline');
+      } finally {
+        checking = false;
+      }
+    };
+
+    void checkConnection();
+    const onOnline = () => { void checkConnection(); };
+    const onOffline = () => {
+      wasOnline = false;
+      setNetworkStatus('offline');
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    const interval = window.setInterval(() => { void checkConnection(); }, 5000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [loadSession, loadVideos]);
 
   const loadSession = useCallback(async () => {
     try {
@@ -313,6 +370,27 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col text-[#162133]">
+      {networkStatus !== 'online' && (
+        <div role="alertdialog" aria-live="assertive" aria-modal="true" className="fixed inset-0 z-[100] flex min-h-screen items-center justify-center bg-[#F6F2E9] px-6 py-10 text-center" dir="rtl">
+          <div className="w-full max-w-md rounded-[2rem] border border-[#DDD5C4] bg-[#FFFDF8] px-7 py-10 shadow-[0_24px_70px_-28px_rgba(22,33,51,0.28)]">
+            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-[#EBE5D8] text-[#1B365D]">
+              {networkStatus === 'checking' ? <RefreshCw className="h-9 w-9 animate-spin" aria-hidden="true" /> : <WifiOff className="h-10 w-10" aria-hidden="true" />}
+            </div>
+            <h1 className="font-display text-2xl text-[#162133] sm:text-3xl">
+              {networkStatus === 'checking' ? 'در حال بررسی اتصال اینترنت...' : 'گلم اینترنت رو چک کن متصل باشه'}
+            </h1>
+            <p className="mt-4 text-sm leading-8 text-[#596578]">
+              {networkStatus === 'checking' ? 'چند لحظه صبر کن تا اتصال بررسی بشه.' : 'به محض اینکه اینترنت وصل بشه، خودکار وارد سایت می‌شی. لازم نیست صفحه رو ببندی یا دوباره باز کنی.'}
+            </p>
+            {networkStatus === 'offline' && (
+              <button type="button" onClick={() => setNetworkStatus('checking')} className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B365D] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[#142947]">
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                بررسی دوباره اتصال
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       {/* Top Bar: Strict 3-Zone Contract */}
       <header className="sticky top-0 z-40 bg-[#FFFDF8]/92 backdrop-blur-sm border-b border-[#DED6C4]">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
