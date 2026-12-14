@@ -98,9 +98,13 @@ Deno.serve(async (req: Request) => {
       } else {
         await admin.from("cinema_chat_messages").update({ read_by_student: true }).eq("student_id", studentId).eq("sender_role", "admin");
       }
-      const { data, error } = await admin.from("cinema_chat_messages").select("*").eq("student_id", studentId).order("created_at", { ascending: true }).limit(500);
+      const { data, error } = await admin.from("cinema_chat_messages").select("*")
+        .eq("student_id", studentId)
+        .order("created_at", { ascending: false })
+        .limit(500);
       if (error) throw error;
-      return json({ messages: (data ?? []).map((row) => toMessage(row as MessageRow)) }, 200, origin);
+      const newestFirst = data ?? [];
+      return json({ messages: newestFirst.reverse().map((row) => toMessage(row as MessageRow)) }, 200, origin);
     }
 
     if (action === "read") {
