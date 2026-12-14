@@ -170,9 +170,30 @@ export function subscribeChatMessages(
   return () => { void supabase.removeChannel(channel); };
 }
 
+let videosCache: { viewerId: string; fetchedAt: number; videos: VideoItem[] } | null = null;
+const VIDEOS_CACHE_TTL = 30_000;
+
+function invalidateVideosCache(): void {
+  videosCache = null;
+}
+
 export async function fetchVideos(params: { subject?: string; q?: string; sort?: 'newest'|'popular' }): Promise<{ videos: VideoItem[] }> {
-  const result = await videoRequest<{ videos: VideoItem[] }>('list');
-  let videos = result.videos;
+  const { data: { session } } = await supabase.auth.getSession();
+  const viewerId = session?.user.id ?? 'anonymous';
+  let allVideos: VideoItem[];
+  if (
+    videosCache &&
+    videosCache.viewerId === viewerId &&
+    Date.now() - videosCache.fetchedAt < VIDEOS_CACHE_TTL
+  ) {
+    allVideos = videosCache.videos;
+  } else {
+    const result = await videoRequest<{ videos: VideoItem[] }>('list');
+    allVideos = result.videos;
+    videosCache = { viewerId, fetchedAt: Date.now(), videos: allVideos };
+  }
+
+  let videos = allVideos;
   if(params.subject && params.subject!=='همه درس‌ها') videos=videos.filter(v=>v.subject===params.subject);
   if(params.q?.trim()) {
     const q=params.q.trim().toLocaleLowerCase();
@@ -183,13 +204,18 @@ export async function fetchVideos(params: { subject?: string; q?: string; sort?:
 }
 
 export async function toggleVideoLike(videoId:string):Promise<{liked:boolean;likesCount:number}> {
-  return videoRequest('like',{id:videoId});
+  const result = await videoRequest<{liked:boolean;likesCount:number}>('like',{id:videoId});
+  invalidateVideosCache();
+  return result;
 }
 export async function recordVideoView(videoId:string):Promise<{viewsCount:number}> {
-  return videoRequest('view',{id:videoId});
+  const result = await videoRequest<{viewsCount:number}>('view',{id:videoId});
+  invalidateVideosCache();
+  return result;
 }
 export async function deleteVideo(videoId:string):Promise<void> {
   await videoRequest('delete',{id:videoId});
+  invalidateVideosCache();
 }
 
 export async function updateVideo(videoId:string,formData:FormData):Promise<{video:VideoItem}> {
@@ -201,11 +227,13 @@ export async function updateVideo(videoId:string,formData:FormData):Promise<{vid
     if(error) throw error;
     coverPath=signed.path;
   }
-  return videoRequest('edit',{
+  const result = await videoRequest<{video:VideoItem}>('edit',{
     id:videoId,title:formData.get('title'),description:formData.get('description'),
     subject:formData.get('subject'),lessonNumber:formData.get('lessonNumber'),
     durationLabel:formData.get('durationLabel'),coverPath,
   });
+  invalidateVideosCache();
+  return result;
 }
 
 export async function uploadVideoWithProgress(
@@ -263,5 +291,6 @@ export async function uploadVideoWithProgress(
     coverUrl:!coverPath && typeof presetCover==='string' ? presetCover : undefined,
   });
   onProgress(100,0);
+  invalidateVideosCache();
   return result;
 }
