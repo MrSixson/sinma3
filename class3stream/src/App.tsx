@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   BookOpen,
@@ -95,34 +95,51 @@ export default function App() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
+  const videoRequestId = useRef(0);
+
+  const loadSession = useCallback(async () => {
     try {
       const meRes = await fetchMe();
       setUser(meRes.user);
-    } catch (err) {
+    } catch {
       setUser(null);
-      setLoadError(err instanceof Error ? err.message : 'خطا در بررسی نشست کاربری.');
     }
+  }, []);
 
+  const loadVideos = useCallback(async () => {
+    const requestId = ++videoRequestId.current;
+    setLoading(true);
+    setLoadError(null);
     try {
       const videosRes = await fetchVideos({
         subject: selectedSubject,
         q: searchQuery,
         sort: sortMode,
       });
-      setVideos(videosRes.videos);
+      if (requestId === videoRequestId.current) setVideos(videosRes.videos);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'خطا در دریافت لیست فیلم‌ها.');
+      if (requestId === videoRequestId.current) {
+        setLoadError(err instanceof Error ? err.message : 'خطا در دریافت لیست فیلم‌ها.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === videoRequestId.current) setLoading(false);
     }
   }, [selectedSubject, searchQuery, sortMode]);
 
+  const loadAll = useCallback(() => {
+    void loadSession();
+    void loadVideos();
+  }, [loadSession, loadVideos]);
+
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    void loadSession();
+  }, [loadSession]);
+
+  useEffect(() => {
+    const delay = searchQuery.trim() ? 280 : 0;
+    const timer = window.setTimeout(() => void loadVideos(), delay);
+    return () => window.clearTimeout(timer);
+  }, [loadVideos, searchQuery]);
 
   useEffect(() => {
     if (!statusMessage) return;
