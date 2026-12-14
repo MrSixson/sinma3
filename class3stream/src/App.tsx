@@ -99,11 +99,19 @@ export default function App() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [meRes, videosRes] = await Promise.all([
-        fetchMe(),
-        fetchVideos({ subject: selectedSubject, q: searchQuery, sort: sortMode }),
-      ]);
+      const meRes = await fetchMe();
       setUser(meRes.user);
+    } catch (err) {
+      setUser(null);
+      setLoadError(err instanceof Error ? err.message : 'خطا در بررسی نشست کاربری.');
+    }
+
+    try {
+      const videosRes = await fetchVideos({
+        subject: selectedSubject,
+        q: searchQuery,
+        sort: sortMode,
+      });
       setVideos(videosRes.videos);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'خطا در دریافت لیست فیلم‌ها.');
