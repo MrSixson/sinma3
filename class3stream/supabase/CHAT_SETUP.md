@@ -4,8 +4,8 @@ The chat backend is deployed as the `cinema-chat` Supabase Edge Function. Studen
 
 ## Promote the teacher account
 
-1. Have the teacher create their account through the classroom website.
-2. In Supabase SQL Editor, verify the exact account by name:
+1. Have the teacher create their account through the classroom website. The registration form accepts a custom username; enter `Saleh1383` there to create the requested login name. If the field is empty, the normalized full name is used.
+2. In Supabase SQL Editor, verify the exact account by username. Usernames are normalized to lowercase, so `Saleh1383` is stored as `saleh1383`:
    ```sql
    select id, username, display_name, role, auth_user_id
    from public.cinema_users
@@ -15,12 +15,16 @@ The chat backend is deployed as the `cinema-chat` Supabase Edge Function. Studen
    ```sql
    update public.cinema_users
    set role = 'admin'
-   where username = 'EXACT_NORMALIZED_TEACHER_USERNAME'
+   where username = 'saleh1383'
      and auth_user_id is not null;
    ```
 4. Confirm exactly one row was updated. Sign out and sign back in on the teacher device so the app reloads the role.
 
 Do not promote a student account or expose the service-role key. The role is read from the protected `cinema_users` row by the Edge Function; browser metadata is not trusted.
+
+## Admin user list
+
+The teacher-only member list is served by the protected `cinema-admin` Edge Function. It verifies the Supabase session and checks the `admin` role on the server before returning names, roles, registration dates and like totals.
 
 ## Security model
 
