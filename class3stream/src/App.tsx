@@ -592,6 +592,9 @@ export default function App() {
                     src="https://snzrtwvetwlajhyoebag.supabase.co/storage/v1/object/public/cinema-covers/hero_classic_cinema_classroom_1797162866629.jpg"
                     alt="فضای کلاسیک انیمیشنی کلاس دوم با پروژکتور و کتاب‌های درسی"
                     referrerPolicy="no-referrer"
+                    loading="eager"
+                    decoding="async"
+                    fetchPriority="high"
                     className="w-full h-full object-cover"
                   />
 
@@ -865,6 +868,8 @@ export default function App() {
                           src={resolveCoverUrl(video.coverUrl)}
                           alt={video.title}
                           referrerPolicy="no-referrer"
+                          loading="lazy"
+                          decoding="async"
                           onError={() =>
                             setFailedImages((prev) => ({ ...prev, [video.id]: true }))
                           }
