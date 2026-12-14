@@ -101,12 +101,7 @@ export default function App() {
   const [connectionCheckKey, setConnectionCheckKey] = useState(0);
 
   const videoRequestId = useRef(0);
-  const loadVideosRef = useRef(loadVideos);
-
-  useEffect(() => {
-    loadVideosRef.current = loadVideos;
-  }, [loadVideos]);
-
+  const loadVideosRef = useRef<(() => Promise<void>) | null>(null);
 
   const loadSession = useCallback(async () => {
     try {
@@ -136,6 +131,10 @@ export default function App() {
       if (requestId === videoRequestId.current) setLoading(false);
     }
   }, [selectedSubject, searchQuery, sortMode]);
+
+  useEffect(() => {
+    loadVideosRef.current = loadVideos;
+  }, [loadVideos]);
 
   useEffect(() => {
     let active = true;
@@ -168,7 +167,7 @@ export default function App() {
         setNetworkStatus('online');
         if (!wasOnline) {
           void loadSession();
-          void loadVideosRef.current();
+          void loadVideosRef.current?.();
         }
         wasOnline = true;
       } catch {
