@@ -235,7 +235,7 @@ export async function uploadVideoWithProgress(
     };
     xhr.onload=()=>{
       if(xhr.status>=200&&xhr.status<300){onProgress(88,0);resolve();}
-      else reject(new Error(\`آپلود ویدیو ناموفق بود (HTTP \${xhr.status}).\`));
+      else reject(new Error(`آپلود ویدیو ناموفق بود (HTTP ${xhr.status}).`));
     };
     xhr.onerror=()=>reject(new Error('ارتباط هنگام آپلود قطع شد. اتصال اینترنت را بررسی و دوباره تلاش کنید.'));
     xhr.onabort=()=>reject(new Error('آپلود لغو شد.'));
