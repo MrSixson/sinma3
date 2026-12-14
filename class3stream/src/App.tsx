@@ -352,7 +352,7 @@ export default function App() {
                 strokeLinejoin="round"
               />
             </svg>
-            <span>سینما درس سوم</span>
+            <span>سینما درس دوم</span>
           </a>
 
           {/* Zone 2: Concise Single-Line Nav Links */}
@@ -484,12 +484,12 @@ export default function App() {
               <div className="flex items-center gap-3 mb-3.5">
                 <span className="h-[2px] w-8 bg-[#B45309]/70 rounded-full" aria-hidden="true" />
                 <p className="text-sm font-semibold text-[#B45309]">
-                  تماشاخانه آموزشی پایه سوم دبستان
+                  تماشاخانه آموزشی پایه دوم دبستان
                 </p>
               </div>
 
               <h1 className="font-display text-3xl sm:text-4xl lg:text-[3rem] leading-[1.2] text-[#162133] text-balance mb-4">
-                فیلم‌های درسی کلاس سوم، به روایت سینمای کلاسیک
+                فیلم‌های درسی کلاس دوم، به روایت سینمای کلاسیک
               </h1>
 
               <p className="text-[15px] sm:text-base text-[#4A5568] leading-relaxed max-w-xl mb-7">
@@ -596,7 +596,7 @@ export default function App() {
                 <div className="relative w-full h-full rounded-xl overflow-hidden bg-[#162133]">
                   <img
                     src={`${import.meta.env.BASE_URL}src/assets/images/hero_classic_cinema_classroom_1797162866629.jpg`}
-                    alt="فضای کلاسیک انیمیشنی کلاس سوم با پروژکتور و کتاب‌های درسی"
+                    alt="فضای کلاسیک انیمیشنی کلاس دوم با پروژکتور و کتاب‌های درسی"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
                   />
@@ -1034,10 +1034,10 @@ export default function App() {
                 <span className="text-xs font-semibold text-[#B45309]">منشور تماشاخانه</span>
               </div>
               <h2 className="font-display text-2xl text-[#162133] mb-2">
-                نظم و آرامش در تماشاخانه کلاس سوم
+                نظم و آرامش در تماشاخانه کلاس دوم
               </h2>
               <p className="text-sm text-[#4A5568] leading-relaxed">
-                این فضا طوری طراحی شده که دانش‌آموزان کلاس سوم به‌سادگی فیلم‌های آموزشی را ببینند،
+                این فضا طوری طراحی شده که دانش‌آموزان کلاس دوم به‌سادگی فیلم‌های آموزشی را ببینند،
                 محبوب‌ترین درس‌ها را علامت بزنند و مستقیم با معلم گفتگو کنند، بدون آنکه امکان تغییر
                 یا حذف ناخواسته وجود داشته باشد.
               </p>
@@ -1084,7 +1084,7 @@ export default function App() {
       {/* Quiet Footer */}
       <footer className="border-t border-[#DED6C4] bg-[#FFFDF8] py-6">
         <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#596578]">
-          <span>سینما درس سوم — ویژه دانش‌آموزان پایه سوم دبستان</span>
+          <span>سینما درس دوم — ویژه دانش‌آموزان پایه دوم دبستان</span>
           <div className="flex items-center gap-5">
             <a href="#lessons" className="hover:text-[#162133] transition-colors">
               فهرست درس‌ها
