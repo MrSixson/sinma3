@@ -68,10 +68,10 @@ export const SUBJECTS = [
 export const UPLOAD_SUBJECTS = SUBJECTS.filter((s) => s !== 'همه درس‌ها');
 
 export const PRESET_COVERS: Record<string, string> = {
-  'ریاضی': import.meta.env.BASE_URL + 'src/assets/images/cover_math_third_grade_1797162866051.jpg',
-  'علوم تجربی': import.meta.env.BASE_URL + 'src/assets/images/cover_science_third_grade_1797162866333.jpg',
-  'فارسی': import.meta.env.BASE_URL + 'src/assets/images/cover_persian_literature_1797162867846.jpg',
-  'مطالعات اجتماعی': import.meta.env.BASE_URL + 'src/assets/images/cover_social_studies_1797162868030.jpg',
+  'ریاضی': new URL('../assets/images/cover_math_third_grade_1797162866051.jpg', import.meta.url).href,
+  'علوم تجربی': new URL('../assets/images/cover_science_third_grade_1797162866333.jpg', import.meta.url).href,
+  'فارسی': new URL('../assets/images/cover_persian_literature_1797162867846.jpg', import.meta.url).href,
+  'مطالعات اجتماعی': new URL('../assets/images/cover_social_studies_1797162868030.jpg', import.meta.url).href,
   'هدیه‌های آسمان': import.meta.env.BASE_URL + 'src/assets/images/cover_persian_literature_1797162867846.jpg',
-  'هنر و خلاقیت': import.meta.env.BASE_URL + 'src/assets/images/hero_classic_cinema_classroom_1797162866629.jpg',
+  'هنر و خلاقیت': new URL('../assets/images/hero_classic_cinema_classroom_1797162866629.jpg', import.meta.url).href,
 };
