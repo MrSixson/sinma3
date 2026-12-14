@@ -224,7 +224,7 @@ export function AdminVideoModal({
                     </span>
                     <input
                       type="file"
-                      accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v"
+                      accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
                       onChange={handleVideoChange}
                       className="sr-only"
                     />
