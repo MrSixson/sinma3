@@ -20,9 +20,9 @@ import {
   fetchChatUnreadCount,
   fetchMe,
   fetchVideos,
-  getAuthToken,
   logoutAccount,
   toggleVideoLike,
+  subscribeChatMessages,
 } from './api/client';
 import { SUBJECTS, type ChatMessage, type User, type VideoItem } from './types';
 import { AuthModal } from './components/AuthModal';
@@ -154,58 +154,20 @@ export default function App() {
       return;
     }
 
-    let closedByUser = false;
-    let reconnectTimer: number | null = null;
-    let ws: WebSocket | null = null;
-    let attempt = 0;
-
-    const connect = () => {
-      if (closedByUser) return;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      ws = new WebSocket(`${protocol}//${window.location.host}/ws/chat`);
-
-      ws.onopen = () => {
-        attempt = 0;
-        const token = getAuthToken();
-        if (token && ws?.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'auth', token }));
+    setWsStatus('reconnecting');
+    const unsubscribe = subscribeChatMessages(
+      (message) => {
+        setIncomingChatMessage(message);
+        if (message.senderRole !== user.role) {
+          setUnreadChatCount((prev) => prev + 1);
         }
-        setWsStatus('connected');
-        refreshUnreadChat();
-      };
-
-      ws.onmessage = (event) => {
-        try {
-          const data = JSON.parse(String(event.data)) as {
-            type?: string;
-            message?: ChatMessage;
-          };
-          if (data.type === 'chat:message' && data.message) {
-            setIncomingChatMessage(data.message);
-            if (data.message.senderRole !== user.role) {
-              setUnreadChatCount((prev) => prev + 1);
-            }
-          }
-        } catch {
-          // Ignore malformed frame
-        }
-      };
-
-      ws.onclose = () => {
-        if (closedByUser) return;
-        setWsStatus('reconnecting');
-        const delay = Math.min(1000 * 2 ** attempt, 10000);
-        attempt += 1;
-        reconnectTimer = window.setTimeout(connect, delay);
-      };
-    };
-
-    connect();
+      },
+      setWsStatus
+    );
 
     return () => {
-      closedByUser = true;
-      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
-      if (ws) ws.close();
+      unsubscribe();
+      setWsStatus('disconnected');
     };
   }, [user, refreshUnreadChat]);
 
