@@ -1,3 +1,4 @@
+import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../lib/supabase';
 import type {
   ChatMessage,
   ChatThread,
@@ -8,6 +9,10 @@ import type {
 
 let inMemoryToken: string | null = null;
 
+supabase.auth.onAuthStateChange((_event, session) => {
+  inMemoryToken = session?.access_token ?? null;
+});
+
 export function setAuthToken(token: string | null): void {
   inMemoryToken = token;
 }
@@ -16,45 +21,53 @@ export function getAuthToken(): string | null {
   return inMemoryToken;
 }
 
-async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const headers = new Headers(options.headers);
-  headers.set('X-Requested-With', 'XMLHttpRequest');
-
-  if (inMemoryToken) {
-    headers.set('Authorization', `Bearer ${inMemoryToken}`);
-  }
-
-  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  const res = await fetch(url, {
-    ...options,
-    headers,
-    credentials: 'include',
+async function authRequest<T>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
+  const { data: { session } } = await supabase.auth.getSession();
+  const headers = new Headers({
+    apikey: SUPABASE_PUBLISHABLE_KEY,
+    'Content-Type': 'application/json',
   });
+  if (session?.access_token) headers.set('Authorization', `Bearer ${session.access_token}`);
 
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || 'خطایی در ارتباط با سرور رخ داد.');
-  }
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/cinema-auth`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ action, ...payload }),
+  });
+  const data = await response.json().catch(() => ({})) as T & { error?: string };
+  if (!response.ok) throw new Error(data.error || 'خطایی در سرویس ورود رخ داد.');
   return data;
 }
 
+type AuthResponse = {
+  user: User;
+  session: { access_token: string; refresh_token: string };
+};
+
+async function persistAuthSession(session: AuthResponse['session']): Promise<void> {
+  const { error } = await supabase.auth.setSession(session);
+  if (error) throw error;
+  inMemoryToken = session.access_token;
+}
+
 export async function fetchMe(): Promise<{ user: User | null }> {
-  return apiFetch<{ user: User | null }>('/api/auth/me');
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) {
+    inMemoryToken = null;
+    return { user: null };
+  }
+  inMemoryToken = session.access_token;
+  const result = await authRequest<{ user: User | null }>('me');
+  return result;
 }
 
 export async function loginAccount(payload: {
   name: string;
   password: string;
 }): Promise<{ user: User; token: string }> {
-  const res = await apiFetch<{ user: User; token: string }>('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-  setAuthToken(res.token);
-  return res;
+  const result = await authRequest<AuthResponse>('login', payload);
+  await persistAuthSession(result.session);
+  return { user: result.user, token: result.session.access_token };
 }
 
 export async function registerStudent(payload: {
@@ -63,20 +76,15 @@ export async function registerStudent(payload: {
   password: string;
   confirmPassword: string;
 }): Promise<{ user: User; token: string }> {
-  const res = await apiFetch<{ user: User; token: string }>('/api/auth/register', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-  setAuthToken(res.token);
-  return res;
+  const result = await authRequest<AuthResponse>('register', payload);
+  await persistAuthSession(result.session);
+  return { user: result.user, token: result.session.access_token };
 }
 
 export async function logoutAccount(): Promise<void> {
-  try {
-    await apiFetch('/api/auth/logout', { method: 'POST' });
-  } finally {
-    setAuthToken(null);
-  }
+  const { error } = await supabase.auth.signOut();
+  inMemoryToken = null;
+  if (error) throw error;
 }
 
 export async function fetchRegisteredUsers(): Promise<{ users: RegisteredUserSummary[] }> {
