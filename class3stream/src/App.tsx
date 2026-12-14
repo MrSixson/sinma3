@@ -595,7 +595,7 @@ export default function App() {
 
                 <div className="relative w-full h-full rounded-xl overflow-hidden bg-[#162133]">
                   <img
-                    src={`${import.meta.env.BASE_URL}src/assets/images/hero_classic_cinema_classroom_1797162866629.jpg`}
+                    src="https://snzrtwvetwlajhyoebag.supabase.co/storage/v1/object/public/cinema-covers/hero_classic_cinema_classroom_1797162866629.jpg"
                     alt="فضای کلاسیک انیمیشنی کلاس دوم با پروژکتور و کتاب‌های درسی"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
