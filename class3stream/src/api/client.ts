@@ -73,6 +73,7 @@ export async function loginAccount(payload: {
 export async function registerStudent(payload: {
   firstName: string;
   lastName: string;
+  username?: string;
   password: string;
   confirmPassword: string;
 }): Promise<{ user: User; token: string }> {
